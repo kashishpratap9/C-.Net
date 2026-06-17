@@ -1,0 +1,98 @@
+//Cancellation token in Threads
+
+using System;
+using System.Threading;
+
+class ThreadCancellation{
+
+
+   static void Main(){
+
+     CancellationTokenSource cts = new CancellationTokenSource();
+     CancellationToken token = cts.Token;
+     cts.CancelAfter(TimeSpan.FromSeconds(2));
+
+
+
+     Thread t1 = new Thread(()=> DoWork(token));
+     Thread.Sleep(1000);
+     t1.Start();
+
+     Console.WriteLine("Main is requesting for cancellation...");
+     cts.Cancel();
+     t1.Join(); 
+     
+
+   }
+
+    static void DoWork(CancellationToken token){
+      for( int i=0;i<10;i++){
+         if(token.IsCancellationRequested){
+            Console.writeLine("Not Gonna Continue further..");
+            return;
+         }
+
+          Console.WriteLine($"current thread = {Thread.CurrentThread.ManagedThreadId} is {i}");
+           Thread.Sleep(1000);
+           Console.WriteLine("Continue the task);
+
+     
+      }
+    }
+
+
+}
+
+
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+using System;
+using System.Threading;
+
+class ThreadCancellation
+{
+    static void Main()
+    {
+        CancellationTokenSource cts = new CancellationTokenSource();
+        CancellationToken token = cts.Token;
+
+        // Auto-cancel after 2 seconds
+        cts.CancelAfter(TimeSpan.FromSeconds(2));
+
+        Thread t1 = new Thread(() => DoWork(token));
+
+        t1.Start();
+
+        try
+        {
+            t1.Join();
+        }
+        catch (OperationCanceledException ex)
+        {
+            Console.WriteLine($"Cancellation requested: {ex.Message}");
+        }
+
+        Console.WriteLine("Main thread completed.");
+    }
+
+    static void DoWork(CancellationToken token)
+    {
+        try
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                token.ThrowIfCancellationRequested();
+
+                Console.WriteLine(
+                    $"Thread {Thread.CurrentThread.ManagedThreadId} : {i}");
+
+                Thread.Sleep(1000);
+
+                Console.WriteLine("Continue the task");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            Console.WriteLine("Cancellation detected. Exiting worker thread.");
+        }
+    }
+}

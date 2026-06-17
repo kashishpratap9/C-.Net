@@ -1,0 +1,224 @@
+important concepts
+ 
+In Angular Property Binding
+defaultText = "hello";
+<input [value]="defaultText">
+Angular is not setting the HTML attribute. It is setting the DOM property:
+input.value = defaultText;
+
+Initially:
+defaultText = "hello"
+Attribute: may still be empty/not relevant
+Property : "hello"
+User Types "kashish"
+
+After typing:
+Property : "kashish"
+defaultText: still "hello"
+
+Angular does not automatically update defaultText.
+This is a very common interview question.
+Property Binding is One-Way
+<input [value]="defaultText">
+Flow:
+Component  --->  View
+Only from TypeScript to HTML.
+
+So:
+defaultText = "hello"
+User types "kashish"
+
+Result:
+Input value property = "kashish"
+defaultText          = "hello"
+--------------------------------------------
+To Update the Component Too
+Use two-way binding:
+<input [(ngModel)]="defaultText">
+Now:
+User types "kashish"
+Result:
+Input property = "kashish"
+defaultText    = "kashish"
+Flow:
+Component <----> View
+-----------------------------------------
+ng serve is an Angular CLI command that builds and serves an Angular application with live reloading. npm start is an npm script runner. In most Angular projects, the start script is configured as "ng serve", so npm start indirectly executes ng serve.
+--------------------------------------------
+Inside an Angular/TypeScript function, a new variable should normally be declared using let or const. const is preferred when the value won't be reassigned, and let is used when it will change. var is generally avoided because it is function-scoped rather than block-scoped and can lead to bugs
+------------------
+let data: any = 10;
+
+data.toUpperCase(); // Compiles
+TypeError: data.toUpperCase is not a function
+
+unknown 
+I don't know the type yet, so force me to check it first."
+let data: unknown = "Kashish";
+data.toUpperCase(); // ❌ Error
+unknown is type-safe
+
+any
+let value: any = "hello";
+let name: string = value; // OK
+let age: number = value;  // OK
+No checking.
+
+unknown
+let value: unknown = "hello";
+let name: string = value; // ❌ Error
+Must verify first:
+if (typeof value === "string") {
+    let name: string = value; // OK
+}
+
+--------------------------------------------
+side effect=>operation that does something other than calculating and returning a value.
+
+A side effect usually:
+changes state
+calls an API
+writes to local storage
+logs to the console
+
+computed(() => {
+   apiCall();
+   return count() * 2;
+});
+
+Then every recomputation may:
+call the API again
+write data again
+create unexpected behavior
+
+
+problem:
+Shopping Cart
+You have:
+const price = signal(100);
+const quantity = signal(2);
+const total = computed(() => price() * quantity());
+Angular sees this as:
+price + quantity
+      ↓
+    total
+A pure calculation.
+
+Now Imagine You Put an API Call Inside
+const total = computed(() => {
+  sendAnalyticsEvent("Cart Total Viewed");
+  return price() * quantity();
+});
+
+At first glance you might think:
+Whenever total changes,
+send analytics.
+-----------------------------------------------------------------------
+
+Normal Property
+Suppose you have:
+
+name = 'Kashish';
+And in the template:
+<input [(ngModel)]="name">
+
+Angular internally converts this to:
+<input
+  [ngModel]="name"
+  (ngModelChange)="name = $event">
+
+When the user types:
+Kashish -> Kashish Pratap
+
+Angular executes:
+name = 'Kashish Pratap';
+which is perfectly valid because name is a normal variable.
+
+Signal Example
+Now suppose:
+name = signal('Kashish');
+and you write:
+<input [(ngModel)]="name">
+Angular again converts it to:
+<input
+  [ngModel]="name"
+  (ngModelChange)="name = $event";
+Now imagine the user types:
+Kashish -> John
+Angular tries to execute:
+name = 'John';
+But name is supposed to be a signal:
+name = signal('Kashish');
+
+Angular is trying to replace the entire signal object with a string.
+That's why it doesn't work.
+
+How Signals Must Be Updated
+Signals are updated using:
+name.set('John');
+
+not
+name = 'John';
+
+So we manually tell Angular how to update the signal:
+<input
+  [ngModel]="name()"
+  (ngModelChange)="name.set($event)">
+
+
+Use:
+
+[ngModel]="signalName()"
+(ngModelChange)="signalName.set($event)"
+
+✅ Correct
+
+Read with (), write with .set().
+
+That's the core reason ngModel and signals don't work together automatically.
+
+
+------------------------------------------------------------------------
+signal + template binding 
+import { Component, signal } from '@angular/core';
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  templateUrl: './app.component.html'
+})
+export class AppComponent {
+
+  role = signal<'admin' | 'user'>('user');
+
+  features = signal<string[]>([
+    'Dashboard',
+    'Profile',
+    'Settings'
+  ]);
+
+  makeAdmin() {
+
+    this.role.set('admin');
+
+    this.features.set([
+      'Dashboard',
+      'Profile',
+      'Settings',
+      'Admin Panel',
+      'User Management',
+      'Reports'
+    ]);
+  }
+
+  makeUser() {
+
+    this.role.set('user');
+
+    this.features.set([
+      'Dashboard',
+      'Profile',
+      'Settings'
+    ]);
+  }
+}

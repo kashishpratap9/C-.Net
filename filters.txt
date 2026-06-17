@@ -1,0 +1,130 @@
+//filters 
+1.Authorization Filter -> who is the user is ? what is the role of the user 
+2.Resource Filter -> can we use the cached result ? skip the action part .?
+3.Action fiter -> it will execute before and after the action method executes 
+4.Exception -> handles the eception on the controller level 
+5.Result -> it will executes before and after the json ( result)
+
+
+//Authorization filter 
+[Authorize] -> built in Authorization filter 
+//we can also use it to create  custom authorization filter according to our business logic 
+
+
+//custom AuthorizationFilter 
+
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Fiters;
+
+
+public class CustomAuthorization : IAuthorizationFilter {
+  	public void OnAuthorization(AuthorizationFilterContext context){
+                 var user = context.HttpContext.User;
+                 if(!user.Identity.IsAuthenticated){{
+                  context.Result = new UnAuthorizedResult();
+                 }
+
+        }
+
+}
+
+
+//Resource Filter 
+
+public class CacheResourceFilter : IResourceFilter{
+ 
+   private Dictionary<string , object> _cache = new();
+   public void OnResourceExceuting(ResourceExecutingContext context){
+
+
+      var key = context.HttpContext.Request.Path.ToString();
+       if( _cache.ContainsKey(key)){
+          context.Result = new OkObjectResult(_cache[key]);
+
+        }
+   }
+
+
+
+   public void OnResourceExecuted(ResourceExecutedContext context){
+
+          var key = context.HttpContext.Request.Path;
+           if( conext.Result is OkObjectResult result){
+              _cache[key]=result.Value;
+            }
+
+     
+   }
+}
+
+//action filter 
+
+using System.Diagnostics
+public class ExceutionTimerFilter: IActionFilter{
+  private Stopwatch stopwatch;
+
+    public void OnActionExecuting(ActionExecutingContext context)
+    {
+        stopwatch = Stopwatch.StartNew();
+
+        Console.WriteLine(
+            $"Action Started : {context.ActionDescriptor.DisplayName}"
+        );
+    }
+
+    public void OnActionExecuted(ActionExecutedContext context)
+    {
+        stopwatch.Stop();
+
+        Console.WriteLine(
+            $"Action Completed in {stopwatch.ElapsedMilliseconds} ms"
+        );
+    }
+
+}
+
+
+//result filter -- add custom response header 
+
+public class CustomHeaderFilter : IResultFilter
+{
+    public void OnResultExecuting(ResultExecutingContext context)
+    {
+        context.HttpContext.Response.Headers
+            .Add("Application-Version", "1.0");
+    }
+
+    public void OnResultExecuted(ResultExecutedContext context)
+    {
+        Console.WriteLine("Response Sent");
+    }
+}
+
+
+MIDDLEWARE vs FILTERS — Complete Comparison
+
+┌────────────────────────┬───────────────────────────────────────────────┬─────────────────────────────────────────────────────┐
+│ Aspect                 │ Middleware                                    │ Filters                                             │
+├────────────────────────┼───────────────────────────────────────────────┼─────────────────────────────────────────────────────┤
+│ Runs for               │ ALL requests (even 404, static files)         │ Only controller actions                             │
+├────────────────────────┼───────────────────────────────────────────────┼─────────────────────────────────────────────────────┤
+│ Access to              │ Raw HttpContext only                          │ ActionContext, model binding, action args, result   │
+├────────────────────────┼───────────────────────────────────────────────┼─────────────────────────────────────────────────────┤
+│ Scope                  │ Always global                                 │ Global / Controller / Action level                  │
+├────────────────────────┼───────────────────────────────────────────────┼─────────────────────────────────────────────────────┤
+│ Knows about            │ Nothing about MVC/controllers                 │ Controller, action name, parameters, route data     │
+├────────────────────────┼───────────────────────────────────────────────┼─────────────────────────────────────────────────────┤
+│ DI injection           │ Via InvokeAsync parameters                    │ Via constructor (normal DI)                         │
+├────────────────────────┼───────────────────────────────────────────────┼─────────────────────────────────────────────────────┤
+│ Exception handling     │ Catches everything (middleware + controllers) │ Catches only action exceptions                      │
+├────────────────────────┼───────────────────────────────────────────────┼─────────────────────────────────────────────────────┤
+│ Short-circuit          │ Don't call next()                             │ Set context.Result                                  │
+├────────────────────────┼───────────────────────────────────────────────┼─────────────────────────────────────────────────────┤
+│ Order control          │ Registration order                            │ Filter order (via Order property)                   │
+├────────────────────────┼───────────────────────────────────────────────┼─────────────────────────────────────────────────────┤
+│ Use for                │ CORS, HTTPS, Auth, global logging             │ Validation, audit, caching, action-level concerns   │
+└────────────────────────┴───────────────────────────────────────────────┴─────────────────────────────────────────────────────┘
+
+//"Suppose I want to log every request. Instead of writing logging code in every controller action, I can create an Action Filter that executes before and after each action and handles logging centrally."
+
+

@@ -1,0 +1,189 @@
+//Singleton Pattern --> private constructor ( is it always required), 
+//Factory pattern why  it is required 
+
+
+//Ensure their should be only one instance through out the application 
+
+using System;
+
+namespace SingletonClass{
+   class MyClass{
+       
+       private MyClass(){}
+      private static readonly object _lock = new object();
+       
+       private static MyClass _instance;
+   
+       
+       public static MyClass GetInstance(){
+           if( _instance==null){
+             lock(_lock){ //thread safe
+              if( _instance==null)
+             _instance= new MyClass();
+              
+             }
+           }
+         return _instance;
+      }
+
+    public  void Log(){
+      console.WriteLine("Logged");
+    }
+
+ }
+
+
+class Program{
+    public static void Main(){
+
+       MyClass log1 = MyClass.GetInstance();
+       MyClass log2 = MyClass.GetInstance();
+       
+
+     log1.Log();
+     log2.Log();
+    
+      Console.WriteLine(Object.ReferenceEquals(log1, log2);
+    }
+}
+
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Builder Pattern is used when an object has many optional parameters or complex construction logic. It allows us to create an object step-by-step and improves readability and maintainability.
+using System;
+
+// ===================== PRODUCT =====================
+
+public class Report
+{
+    public string Title { get; set; }
+    public string Header { get; set; }
+    public string Content { get; set; }
+
+    public void Display()
+    {
+        Console.WriteLine("Report Details");
+        Console.WriteLine($"Title   : {Title}");
+        Console.WriteLine($"Header  : {Header}");
+        Console.WriteLine($"Content : {Content}");
+        Console.WriteLine();
+    }
+}
+
+// ===================== BUILDER INTERFACE =====================
+
+public interface IReportBuilder
+{
+    void BuildTitle();
+    void BuildHeader();
+    void BuildContent();
+
+    Report GetReport();
+}
+
+// ===================== CONCRETE BUILDER 1 =====================
+
+public class PdfReportBuilder : IReportBuilder
+{
+    private readonly Report _report =
+        new Report();
+
+    public void BuildTitle()
+    {
+        _report.Title = "PDF Report";
+    }
+
+    public void BuildHeader()
+    {
+        _report.Header = "PDF Header";
+    }
+
+    public void BuildContent()
+    {
+        _report.Content =
+            "This report is generated in PDF format.";
+    }
+
+    public Report GetReport()
+    {
+        return _report;
+    }
+}
+
+// ===================== CONCRETE BUILDER 2 =====================
+
+public class ExcelReportBuilder : IReportBuilder
+{
+    private readonly Report _report =
+        new Report();
+
+    public void BuildTitle()
+    {
+        _report.Title = "Excel Report";
+    }
+
+    public void BuildHeader()
+    {
+        _report.Header = "Excel Header";
+    }
+
+    public void BuildContent()
+    {
+        _report.Content =
+            "This report is generated in Excel format.";
+    }
+
+    public Report GetReport()
+    {
+        return _report;
+    }
+}
+
+// ===================== DIRECTOR =====================
+
+public class ReportDirector
+{
+    public void Construct(IReportBuilder builder)
+    {
+        builder.BuildTitle();
+        builder.BuildHeader();
+        builder.BuildContent();
+    }
+}
+
+// ===================== CLIENT =====================
+
+class Program
+{
+    static void Main()
+    {
+        ReportDirector director =
+            new ReportDirector();
+
+        // ---------------- PDF ----------------
+
+        IReportBuilder pdfBuilder =
+            new PdfReportBuilder();
+
+        director.Construct(pdfBuilder);
+
+        Report pdfReport =
+            pdfBuilder.GetReport();
+
+        pdfReport.Display();
+
+        // ---------------- EXCEL ----------------
+
+        IReportBuilder excelBuilder =
+            new ExcelReportBuilder();
+
+        director.Construct(excelBuilder);
+
+        Report excelReport =
+            excelBuilder.GetReport();
+
+        excelReport.Display();
+    }
+}
+   

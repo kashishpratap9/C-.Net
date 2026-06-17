@@ -1,0 +1,74 @@
+//custom Middleware -- without IMiddleware 
+
+//requestTimingMidddleware 
+
+public class RequestTimingMiddleware{
+   private readonly RequestDelegate _next;
+   private readonly ILogger<RequestTimingMiddleware> _logger;
+  public RequestTimingMiddleware(  RequestDelegate next, ILogger<RequestTimingMiddleware> logger){
+          _next = next;
+          _logger = logger;
+   
+   }
+
+
+public async Task InvokeAsync(HttpContext context){
+     
+  _logger.LogInformation($"{context.Request.Method}, {context.Request.Path}");
+   //logic doing something 
+   await _next(context);
+   
+   _logger.LogInformation($"{context.Response.StatusCode}");
+
+}
+
+}
+
+app.UseMiddleware<RequestTimingMiddleware>();
+
+
+
+ public class ApiKeyMiddleware : IMiddleware   // ← Implements IMiddleware
+ {
+     private readonly IConfiguration _config;
+ 
+     // DI works fully here — inject ANY scoped/singleton service
+     public ApiKeyMiddleware(IConfiguration config)
+     {
+         _config = config;
+     }
+ 
+     public async Task InvokeAsync(HttpContext context, RequestDelegate next)
+     {
+         var apiKey = context.Request.Headers["X-API-Key"].FirstOrDefault();
+         var validKey = _config["ApiSettings:Key"];
+ 
+         if (string.IsNullOrEmpty(apiKey) || apiKey != validKey)
+         {
+             context.Response.StatusCode = 401;
+             await context.Response.WriteAsJsonAsync(new
+             {
+                 statusCode = 401,
+                 message = "Invalid or missing API Key"
+             });
+             return;  // ← Short-circuit! Don't call next()
+         }
+ 
+         await next(context);  // ← API key valid, continue
+     }
+ }
+ 
+ // Register in Program.cs:
+ builder.Services.AddScoped<ApiKeyMiddleware>();  // ← Must register as service!
+ app.UseMiddleware<ApiKeyMiddleware>();
+
+
+difference :
+class based → RequestDelegate injected in constructor
+                 → Singleton lifetime (can't inject Scoped services in constructor!)
+                 → Inject Scoped services in InvokeAsync() parameters instead
+
+
+  IMiddleware    → Must be registered in DI
+                 → Gets proper DI lifetime (Scoped/Transient)
+                 → Can inject Scoped services in constructor 

@@ -1,0 +1,836 @@
+//Thread Class 
+Type-Safe Thread with Class
+
+ // Create a class to hold all parameters
+ public class ReportParameters {
+     public string ReportType { get; set; }
+     public DateTime FromDate { get; set; }
+     public int DoctorId { get; set; }
+ }
+ 
+ public class ReportGenerator {
+ 
+     private ReportParameters _params;
+ 
+     public ReportGenerator(ReportParameters parameters) {
+         _params = parameters;
+     }
+ 
+     // No-parameter method — uses class fields instead
+     public void Generate() {
+         Console.WriteLine($"📋 Generating {_params.ReportType} report");
+         Console.WriteLine($"   From: {_params.FromDate:dd-MMM-yyyy}");
+         Console.WriteLine($"   Doctor ID: {_params.DoctorId}");
+         Thread.Sleep(2000);
+         Console.WriteLine($"✅ {_params.ReportType} report done!");
+     }
+ }
+ 
+ // Usage:
+ static void Main() {
+     var parameters = new ReportParameters {
+         ReportType = "Patient Summary",
+         FromDate   = DateTime.Today.AddDays(-30),
+         DoctorId   = 42
+     };
+ 
+     var generator = new ReportGenerator(parameters);
+ 
+     // Uses ThreadStart (no param) but data is inside the object
+     Thread t1 = new Thread(generator.Generate);
+     t1.Start();
+ 
+     t1.Join();
+     Console.WriteLine("All reports generated!");
+ }
+
+
+
+// when to use which 
+Thread vs Task vs async/await — Interview Killer Question
+
+ // THREAD — manual, raw, expensive
+ Thread t = new Thread(DoWork);
+ t.Start();
+ // ❌ No return value  ❌ Manual lifecycle  ❌ Creates new OS thread (expensive)
+ // ✅ Full control     ✅ Set priority/name  ✅ IsBackground
+ 
+ // TASK — managed, ThreadPool, modern
+ Task t = Task.Run(() => DoWork());
+ // ✅ Return value (Task<T>)  ✅ ThreadPool reuse  ✅ Cancellation support
+ // ✅ Exception handling      ✅ WhenAll/WhenAny
+ 
+ // ASYNC/AWAIT — syntactic sugar over Task
+ async Task DoWorkAsync() {
+     await Task.Delay(1000);  // non-blocking
+ }
+ // ✅ Reads like sync   ✅ Best for I/O   ✅ No thread blocked while waiting
+
+ USE Thread when:         USE Task when:           USE async/await when:
+ ─────────────────        ─────────────────        ─────────────────────
+ Need IsBackground        Need return value        DB/API/File I/O calls
+ Need custom Priority     Fire-and-forget work     ASP.NET controllers
+ Long-running CPU work    Parallel operations      Modern .NET apps
+ Legacy code              Need cancellation        90% of real scenarios
+
+
+ // ❌ Mistake 4: Closing over loop variable
+ for (int i = 0; i < 5; i++) {
+     Thread t = new Thread(() => Console.WriteLine(i)); // ❌ captures reference!
+     t.Start();
+ }
+ // Output: 5,5,5,5,5 (all print final value!)
+ 
+ // ✅ Fix: capture local copy
+ for (int i = 0; i < 5; i++) {
+     int copy = i;                // local copy
+     Thread t = new Thread(() => Console.WriteLine(copy)); // ✅
+     t.Start();
+ }
+ // Output: 0,1,2,3,4 ✅
+
+"In your project, when would you use Thread class directly?"
+
+Your answer:
+
+ "In most modern .NET applications I prefer Task and async/await over raw Thread. However, I use Thread directly when I need specific control like:
+ 
+  - Setting IsBackground = true for a long-running background service (log writer, health checker)
+  - Setting Priority = ThreadPriority.High for time-critical operations
+  - Naming threads (t.Name = "ReportThread") for easier debugging in thread dumps
+ 
+ For the pattern, I use the type-safe class approach — wrap all parameters in a class, instantiate it, and pass the instance method to Thread(ThreadStart) — avoiding ParameterizedThreadStart's type-safety issues entirely."
+----------------------------------------------------------------------------------------------------------------
+
+How do you pass multiple parameters to a thread in a type-safe way?
+
+ Create a helper class with typed fields and a constructor. Pass all parameters via constructor. Thread function becomes a void no-param method that uses class fields. Uses ThreadStart delegate — fully type-safe.
+
+-----------------------------------------------------------------------------------------------------------------
+Define the Callback Delegate
+
+ // Define delegate FIRST — signature must match callback method exactly
+ // This is the "contract" between thread and caller
+ 
+ public delegate void BillResultCallback(decimal totalAmount, string patientName);
+ //                                       ↑                    ↑
+ //                               thread passes result back   with context
+
+------------------------------------------------------------------------------------------------------------------------------------
+
+Step 2 — Create Helper Class (Thread + Data + Callback)
+
+ // BillingHelper.cs
+ public class BillingHelper {
+ 
+     // Input data — typed, safe
+     private string _patientName;
+     private decimal _medicineCharges;
+     private decimal _procedureCharges;
+     private decimal _roomCharges;
+ 
+     // Callback delegate — called when calculation done
+     private BillResultCallback _callback;
+ 
+     // Constructor takes all data + callback
+     public BillingHelper(
+         string patientName,
+         decimal medicineCharges,
+         decimal procedureCharges,
+         decimal roomCharges,
+         BillResultCallback callback) {
+ 
+         _patientName       = patientName;
+         _medicineCharges   = medicineCharges;
+         _procedureCharges  = procedureCharges;
+         _roomCharges       = roomCharges;
+         _callback          = callback;
+     }
+ 
+     // Thread function — void, no params (ThreadStart compatible)
+     public void CalculateBill() {
+ 
+         Console.WriteLine($"💰 [{_patientName}] Calculating bill...");
+ 
+         Thread.Sleep(2000); // simulate heavy calculation
+ 
+         decimal gst      = (_medicineCharges + _procedureCharges) * 0.18m;
+         decimal total    = _medicineCharges + _procedureCharges + _roomCharges + gst;
+ WriteLine($"✅ [{_patientName}] Calculation done!");
+ 
+         Console.
+         // CALL BACK with result — thread calls the caller!
+         _callback?.Invoke(total, _patientName);
+     }
+ }
+
+------------------------------------------------------------------------------------------------------------------------------------
+
+Step 3 — Define Callback Method & Wire Everything Up
+
+ // Program.cs
+ class HospitalBillingSystem {
+ 
+     static void Main() {
+ 
+         // ── Patient 1 ─────────────────────────────────
+         // Create callback delegate pointing to our result handler
+         BillResultCallback callback1 =
+             new BillResultCallback(OnBillCalculated);
+ 
+         var helper1 = new BillingHelper(
+             patientName:      "Rajesh Kumar",
+             medicineCharges:  5000m,
+             procedureCharges: 15000m,
+             roomCharges:      8000m,
+             callback:         callback1
+         );
+ 
+         // ── Patient 2 ─────────────────────────────────
+         BillResultCallback callback2 =
+             new BillResultCallback(OnBillCalculated);
+ 
+         var helper2 = new BillingHelper(
+             patientName:      "Sunita Sharma",
+             medicineCharges:  2000m,
+             procedureCharges: 8000m,
+             roomCharges:      5000m,
+             callback:         callback2
+         );
+ 
+         // Start both billing calculations simultaneously
+         Thread t1 = new Thread(new ThreadStart(helper1.CalculateBill));
+         Thread t2 = new Thread(new ThreadStart(helper2.CalculateBill));
+ 
+         t1.Start();
+         t2.Start();
+ 
+         t1.Join();
+         t2.Join();
+ 
+         Console.WriteLine("\n🎉 All bills processed!");
+         Console.Read();
+     }
+ 
+     // ✅ CALLBACK METHOD — called by thread when done
+     // Signature MUST match BillResultCallback delegate exactly!
+     static void OnBillCalculated(decimal totalAmount, string patientName) {
+         Console.WriteLine($"\n📋 BILL READY for {patientName}");
+         Console.WriteLine($"   Total Amount: ₹{totalAmount:N2}");
+         Console.WriteLine($"   Status      : Ready for payment");
+     }
+ }
+--------------------------------------------------------------------------------------------------------------
+though lambda function handling multiple callbacks 
+Multiple Callbacks (Success + Error)
+
+ // Real-world pattern: separate success and error callbacks
+ public delegate void SuccessCallback(decimal result, string patient);
+ public delegate void ErrorCallback(string errorMessage, string patient);
+ 
+ public class BillingHelper {
+ 
+     private SuccessCallback _onSuccess;
+     private ErrorCallback   _onError;
+ 
+     public BillingHelper(string patient, decimal med, decimal proc,
+                          SuccessCallback onSuccess, ErrorCallback onError) {
+         // store fields...
+         _onSuccess = onSuccess;
+         _onError   = onError;
+     }
+ 
+     public void CalculateBill() {
+         try {
+             Thread.Sleep(2000);
+             decimal total = /* calculate */ 25000m;
+ 
+             _onSuccess?.Invoke(total, _patientName);   // happy path
+         }
+         catch (Exception ex) {
+             _onError?.Invoke(ex.Message, _patientName); // error path
+         }
+     }
+ }
+ 
+ // Usage:
+ var helper = new BillingHelper(
+     "Priya Patel", 5000, 12000,
+     onSuccess: (total, name) => Console.WriteLine($"✅ {name}: ₹{total}"),
+     onError:   (err, name)   => Console.WriteLine($"❌ {name} failed: {err}")
+ );
+--------------------------------------------------------------------------------------------------------------------Q2: What is a Callback method in threading context?
+
+ A method passed as a delegate to the thread helper class. When the thread finishes its work, it invokes this delegate, effectively "calling back" the original caller with the result. It's the thread's way of saying "I'm done, here's your answer."
+------------------------------------------------------------------------------------------------------------------
+ What happens if you call Join() before Start()?
+
+ Throws ThreadStateException
+------------------------------------------------------------------------------------------------------------------
+ Thread A calls threadA.Join() inside itself — it waits for itself to finish, which never happens → deadlock.
+
+-----------------------------------------------------------------------------------------------------------------
+ Monitor Class
+
+🏦 Scenario — Bank Account Withdrawal (ATM)
+
+Two ATMs withdrawing from the same account simultaneously.
+
+ using System;
+ using System.Threading;
+ 
+ class BankATM
+ {
+     private static decimal balance = 5000m;
+     private static readonly object _balanceLock = new object();
+ 
+     static void Main()
+     {
+         Console.WriteLine("🏦 Bank ATM System\n");
+ 
+         Thread atm1 = new Thread(() => Withdraw("ATM-Delhi", 3000));
+         Thread atm2 = new Thread(() => Withdraw("ATM-Mumbai", 4000));
+ 
+         atm1.Start();
+         atm2.Start();
+ 
+         atm1.Join();
+         atm2.Join();
+ 
+         Console.WriteLine($"\n💰 Final Balance: ₹{balance}");
+         Console.ReadKey();
+     }
+ 
+     static void Withdraw(string atmName, decimal amount)
+     {
+         Console.WriteLine($"🏧 {atmName}: Requesting ₹{amount}");
+ 
+         // TryEnter — don't wait forever, give up after 2 seconds
+         bool lockAcquired = Monitor.TryEnter(_balanceLock, TimeSpan.FromSeconds(2));
+ 
+         if (!lockAcquired)
+         {
+             Console.WriteLine($"⏰ {atmName}: Could not acquire lock. Try again later.");
+             return;
+         }
+ 
+         try
+         {
+             if (balance >= amount)
+             {
+                 Thread.Sleep(500); // Simulate bank server call
+                 balance -= amount;
+                 Console.WriteLine($"✅ {atmName}: Dispensed ₹{amount}. Balance: ₹{balance}");
+             }
+             else
+             {
+                 Console.WriteLine($"❌ {atmName}: Insufficient balance for ₹{amount}");
+             }
+         }
+         finally
+         {
+             Monitor.Exit(_balanceLock);  // ALWAYS release in finally
+             Console.WriteLine($"🔓 {atmName}: Lock released.");
+         }
+     }
+ }
+
+Monitor vs lock — Key Differences
+
+┌──────────────────────────────┬──────────────────┬───────────────────────────────┐
+│ Feature                      │ lock             │ Monitor                       │
+├──────────────────────────────┼──────────────────┼───────────────────────────────┤
+│ Syntax                       │ Simple keyword   │ Explicit class methods        │
+├──────────────────────────────┼──────────────────┼───────────────────────────────┤
+│ TryEnter (timeout)           │ ❌ Not available │ ✅ Available                  │
+├──────────────────────────────┼──────────────────┼───────────────────────────────┤
+│ Wait / Pulse (signaling)     │ ❌ Not available │ ✅ Available                  │
+├──────────────────────────────┼──────────────────┼───────────────────────────────┤
+│ Exception safety             │ Auto try/finally │ Must write finally manually   │
+├──────────────────────────────┼──────────────────┼───────────────────────────────┤
+│ Use when                     │ Simple locking   │ Need timeout or Wait/Pulse 
+-------------------------------------------------------------------------------------------------------------------Semaphore Class
+
+🅿️ Scenario — Shopping Mall Parking Lot
+
+Mall has 3 parking spots. 6 cars try to enter. Max 3 at a time.
+
+ using System;
+ using System.Threading;
+ 
+ class MallParking
+ {
+     // Max 3 cars allowed, starts with 3 available slots
+     private static Semaphore _parking = new Semaphore(3, 3);
+ 
+     static void Main()
+     {
+         Console.WriteLine("🅿️ Mall Parking — 3 Spots Available\n");
+ 
+         for (int i = 1; i <= 6; i++)
+         {
+             string carId = $"Car-{i}";
+             Thread car = new Thread(() => ParkCar(carId));
+             car.Start();
+             Thread.Sleep(200); // Cars arriving 200ms apart
+         }
+ 
+         Console.ReadKey();
+     }
+ 
+     static void ParkCar(string carId)
+     {
+         Console.WriteLine($"🚗 {carId}: Waiting for parking spot...");
+ 
+         _parking.WaitOne();   // Acquire slot — blocks if all 3 are full
+ 
+         try
+         {
+             Console.WriteLine($"✅ {carId}: Parked! 🅿️");
+             Thread.Sleep(2000); // Car stays for 2 seconds
+             Console.WriteLine($"🚙 {carId}: Leaving...");
+         }
+         finally
+         {
+             _parking.Release();  // Free up one slot
+             Console.WriteLine($"🔓 Parking spot freed by {carId}\n");
+         }
+     }
+ }
+------------------------------------------------------------------------------------------------------------------
+ Deadlock in C#
+
+🏦 Scenario — Bank Fund Transfer (Classic Deadlock)
+
+Thread A transfers money from Account1 → Account2
+Thread B transfers money from Account2 → Account1
+
+ using System;
+ using System.Threading;
+ 
+ class DeadlockDemo
+ {
+     private static object account1Lock = new object();
+     private static object account2Lock = new object();
+ 
+     static void Main()
+     {
+         Console.WriteLine("💸 Bank Transfer — Deadlock Demo\n");
+ 
+         Thread transferAtoB = new Thread(TransferAtoB);
+         Thread transferBtoA = new Thread(TransferBtoA);
+ 
+         transferAtoB.Start();
+         transferBtoA.Start();
+ 
+         // These joins will NEVER complete — DEADLOCK!
+         transferAtoB.Join();
+         transferBtoA.Join();
+ 
+         Console.WriteLine("✅ Done"); // ← NEVER REACHED
+     }
+ 
+     static void TransferAtoB()
+     {
+         lock (account1Lock)          // Thread A locks Account1
+         {
+             Console.WriteLine("Thread A: Locked Account1, waiting for Account2...");
+             Thread.Sleep(100);       // Give Thread B time to lock Account2
+ 
+             lock (account2Lock)      // Thread A WAITS for Account2 (held by Thread B)
+             {
+                 Console.WriteLine("Thread A: Transfer A→B complete");
+             }
+         }
+     }
+ 
+     static void TransferBtoA()
+     {
+         lock (account2Lock)          // Thread B locks Account2
+         {
+             Console.WriteLine("Thread B: Locked Account2, waiting for Account1...");
+             Thread.Sleep(100);
+ 
+             lock (account1Lock)      // Thread B WAITS for Account1 (held by Thread A)
+             {
+                 Console.WriteLine("Thread B: Transfer B→A complete");
+             }
+         }
+     }
+ ----------------------------------------------------------------------------------------------------------------
+// Syntax
+ ThreadPool.QueueUserWorkItem(new WaitCallback(MyMethod));
+----------------------------------------------------------------------------------------------------------------------------------------------
+ QueueUserWorkItem → adds your method to a queue
+ - Pool picks up a free thread → runs your method
+ - If all threads are busy → your method waits in queue (doesn't crash)
+ - Thread done → returned to pool, not destroyed
+----------------------------------------------------------------------------------------------------------------
+│ Property             │ Manual Thread           │ Thread Pool Thread      │
+├──────────────────────┼─────────────────────────┼─────────────────────────┤
+│ IsBackground         │ ❌ false (foreground)   │ ✅ true (background)    │
+├──────────────────────┼─────────────────────────┼─────────────────────────┤
+│ IsThreadPoolThread   │ ❌ false                │ ✅ true                 │
+├──────────────────────┼─────────────────────────┼─────────────────────────┤
+│ Thread ID            │ Always unique           │ Reused across tasks     │
+├──────────────────────┼─────────────────────────┼─────────────────────────┤
+│ Can set Name         │ ✅ Yes                  │ ❌ No                   │
+├──────────────────────┼─────────────────────────┼─────────────────────────┤
+│ Can set Priority     │ ✅ Yes                  │ ⚠️ Not recommended      │
+├──────────────────────┼─────────────────────────┼─────────────────────────┤
+│ Abort() / Join()     │ ✅ Yes                  │ ❌ Not directly         │
+├──────────────────────┼─────────────────────────┼─────────────────────────┤
+│ Memory overhead      │ High (~1MB stack)       │ Low (managed pool)    
+-----------------------------------------------------------------------------------------------------------------
+ What is Thread Pool and why do we need it?
+
+ A collection of pre-created reusable threads. Avoids the overhead of creating/destroying threads for each request → better performance and lower memory usage.
+By default: Environment.ProcessorCount minimum threads
+-----------------------------------------------------------------------------------------------------------------
+✅ Foreground Thread
+
+ - Keeps running even after Main thread exits
+ - CLR waits for ALL foreground threads to finish before shutting down
+ - Default — every new Thread() is foreground by default
+ - IsBackground = false
+
+✅ Background Thread
+
+ - Dies automatically when all foreground threads finish
+ - CLR treats it as "expendable" — can kill it anytime
+ - IsBackground = true
+ - Thread Pool threads are background threads by default
+
+ Foreground Thread Use Cases:
+    → Payment processing (MUST complete even if UI closes)
+    → Writing to database (can't stop mid-transaction)
+    → File saving operations
+ 
+ ✅ Background Thread Use Cases:
+    → Log file writing (okay if app closes mid-log)
+    → Cache cleanup / garbage collection
+    → Auto-save drafts (nice to have, not critical)
+    → Heartbeat/ping checks
+    → Thread Pool tasks (Task.Run, ThreadPool.QueueUserWorkItem)
+-----------------------------------------------------------------------------------------------------------------
+ AutoResetEvent → 🚪 Turnstile Gate (Metro/Subway)
+
+   Each person needs their own token to pass through the turnstile.
+   
+    - Token inserted → gate opens → ONE person passes → gate locks automatically
+    - Next person needs ANOTHER token
+    → One Set = releases ONE WaitOne
+ ManualResetEvent → 🚧 Toll Booth Gate
+
+   Operator opens the gate → ALL cars pass freely until operator manually closes it again.
+   
+    - Gate opened once → EVERYONE passes
+    → One Set = releases ALL WaitOne's
+
+
+
+ AutoResetEvent — 2 WaitOne but only 1 Set = HANG!
+
+ using System;
+ using System.Threading;
+ 
+ class Program
+ {
+     static AutoResetEvent autoEvent = new AutoResetEvent(false);
+ 
+     static void Main()
+     {
+         Thread t = new Thread(SomeMethod);
+         t.Start();
+ 
+         Thread.Sleep(1000);
+         autoEvent.Set(); // Only ONE set — releases only WaitOne #1
+         // WaitOne #2 will HANG forever! ❌
+ 
+         Console.ReadKey();
+     }
+ 
+     static void SomeMethod()
+     {
+         Console.WriteLine("▶ Step 1...");
+         autoEvent.WaitOne(); // ✅ Released
+         Console.WriteLine("✅ Step 1 Done!");
+ 
+         Console.WriteLine("▶ Step 2...");
+         autoEvent.WaitOne(); // ❌ BLOCKED FOREVER — no 2nd Set!
+         Console.WriteLine("✅ Step 2 Done!"); // NEVER PRINTED!
+     }
+ }
+
+Output:
+
+ ▶ Step 1...
+ ✅ Step 1 Done!
+ ▶ Step 2...
+ [App HANGS here forever 💀]
+
+-----------------------------------------------------------------------------------------------------------------------
+
+✅ ManualResetEvent — 1 Set releases ALL WaitOne's!
+
+ using System;
+ using System.Threading;
+ 
+ class Program
+ {
+     static ManualResetEvent manualEvent = new ManualResetEvent(false);
+ 
+     static void Main()
+     {
+         Thread t = new Thread(SomeMethod);
+         t.Start();
+ 
+         Thread.Sleep(1000);
+         Console.WriteLine("Main: ONE Set to release ALL...");
+         manualEvent.Set(); // 🟢 ONE set — releases BOTH WaitOne's!
+ 
+         Console.ReadKey();
+     }
+ 
+     static void SomeMethod()
+     {
+         Console.WriteLine("▶ Step 1...");
+         manualEvent.WaitOne(); // ✅ Released by Set
+         Console.WriteLine("✅ Step 1 Done!");
+ 
+         Console.WriteLine("▶ Step 2...");
+         manualEvent.WaitOne(); // ✅ ALSO Released by same Set!
+         Console.WriteLine("✅ Step 2 Done!");
+     }
+ }
+
+Output:
+
+ ▶ Step 1...
+ Main: ONE Set to release ALL...
+ ✅ Step 1 Done!
+ ▶ Step 2...
+ ✅ Step 2 Done!   ← Both released by ONE Set ✅
+
+
+1. What is the difference between AutoResetEvent and ManualResetEvent?
+
+ AutoResetEvent: 1 Set releases 1 waiting thread then auto-resets.
+ ManualResetEvent: 1 Set releases ALL waiting threads, stays open until Reset() is called
+------------------------------------------------------------------------------------------------------------------
+ What is Thread Priority?
+
+ Determines how often the thread scheduler gives CPU time to a thread.
+ 
+  - High priority → more frequent CPU access
+  - Low priority → less frequent CPU access
+------------------------------------------------------------------------------------------------------------------
+using System;
+ using System.Threading;
+ 
+ class Program
+ {
+     static void Main()
+     {
+         CancellationTokenSource cts = new CancellationTokenSource();
+         CancellationToken token = cts.Token;
+ 
+         Thread worker = new Thread(() => DoWork(token));
+         worker.Start();
+ 
+         Thread.Sleep(2000); // Let it run 2 seconds
+ 
+         Console.WriteLine("\nMain: Requesting cancellation...");
+         cts.Cancel(); // 🟢 Cooperative — politely asks thread to stop
+ 
+         worker.Join();
+         Console.WriteLine("Main: Worker stopped gracefully.");
+ 
+         Console.ReadKey();
+     }
+ 
+     static void DoWork(CancellationToken token)
+     {
+         Console.WriteLine("Worker: Started...");
+ 
+         for (int i = 0; i < 10; i++)
+         {
+             // ✅ Thread checks token and exits cleanly
+             if (token.IsCancellationRequested)
+             {
+                 Console.WriteLine($"Worker: Cancellation requested at step {i}. Stopping gracefully...");
+                 return; // Clean exit — no exception!
+             }
+ 
+             Console.WriteLine($"Worker: Processing step {i}...");
+             Thread.Sleep(500);
+         }
+ 
+         Console.WriteLine("Worker: Finished normally.");
+     }
+ }
+
+Output:
+
+ Worker: Started...
+ Worker: Processing step 0...
+ Worker: Processing step 1...
+ Worker: Processing step 2...
+ Worker: Processing step 3...
+ 
+ Main: Requesting cancellation...
+ Worker: Cancellation requested at step 4. Stopping gracefully...
+ Main: Worker stopped gracefully.
+-----------------------------------------------------------------------------------------------------------------
+— Parallel.Invoke
+
+-----------------------------------------------------------------------------------------------------------------------
+
+What is it?
+
+ Runs different independent methods in parallel at the same time.
+ Use when you have different tasks (not loop iterations) to run together.
+
+
+example- dashboard profile
+----------------------------------------------------------------------------------------------------------------
+ Maximum Degree of Parallelism
+
+-----------------------------------------------------------------------------------------------------------------------
+
+What is it?
+
+ Controls how many threads maximum can run in parallel at once
+ // Create options with max 3 threads
+ var options = new ParallelOptions
+ {
+     MaxDegreeOfParallelism = 3  // max 3 threads at a time
+ };
+ 
+// Pass to Parallel methods
+ Parallel.For(0, 10, options, i => { ... });
+ Parallel.ForEach(collection, options, item => { ... });
+ Parallel.Invoke(options, Action1, Action2, Action3);
+
+│ Feature              │ Parallel.For       │ Parallel.ForEach     │ Parallel.Invoke             │
+├──────────────────────┼────────────────────┼──────────────────────┼─────────────────────────────┤
+│ Use for              │ Index-based loops  │ Collection iteration │ Different methods           │
+├──────────────────────┼────────────────────┼──────────────────────┼─────────────────────────────┤
+│ Input                │ Start/end integers │ Any IEnumerable<T>   │ Multiple Action delegates   │
+├──────────────────────┼────────────────────┼──────────────────────┼─────────────────────────────┤
+│ Loop var             │ int i              │ T item               │ N/A                         │
+├──────────────────────┼────────────────────┼──────────────────────┼─────────────────────────────┤
+│ Order                │ ❌ Not guaranteed  │ ❌ Not guaranteed    │ ❌ Not guaranteed           │
+├──────────────────────┼────────────────────┼──────────────────────┼─────────────────────────────┤
+│ Waits for all?       │ ✅ Yes             │ ✅ Yes               │ ✅ Yes                      │
+├──────────────────────┼────────────────────┼──────────────────────┼─────────────────────────────┤
+│ Supports options     │ ✅ Yes             │ ✅ Yes               │ ✅ Yes                      │
+└──────────────────────┴────────────────────┴──────────────────────┴────────
+
+-------------------------------------------------------------------------------------------------------------------
+Q1. What is TPL and why was it introduced?
+
+ Task Parallel Library — introduced in .NET 4.0 to simplify parallel programming. Abstracts thread management, letting developers write parallel code targeting multi-core machines without manual thread handling.
+
+
+------------------------------------------------------------------------------------------------------------------
+ WITH Cancellation (Parallel.Invoke)
+
+ using System;
+ using System.Diagnostics;
+ using System.Threading;
+ using System.Threading.Tasks;
+ 
+ class Program
+ {
+     static void Main()
+     {
+         var cts = new CancellationTokenSource();
+         cts.CancelAfter(TimeSpan.FromSeconds(5)); // 🔴 Cancel after 5 seconds
+ 
+         var options = new ParallelOptions
+         {
+             MaxDegreeOfParallelism = 2,
+             CancellationToken = cts.Token
+         };
+ 
+         var sw = Stopwatch.StartNew();
+         try
+         {
+             Parallel.Invoke(options,
+                 () => DoTask(1),
+                 () => DoTask(2),
+                 () => DoTask(3),
+                 () => DoTask(4),
+                 () => DoTask(5),
+                 () => DoTask(6),
+                 () => DoTask(7)
+             );
+         }
+         catch (OperationCanceledException ex)
+         {
+             Console.WriteLine($"\n🛑 CANCELLED: {ex.Message}");
+         }
+         finally
+         {
+             cts.Dispose();
+             cts = null;
+         }
+         sw.Stop();
+         Console.WriteLine($"Stopped at: {sw.Elapsed.TotalSeconds:F1} seconds");
+     }
+ 
+     static void DoTask(int number)
+     {
+         Console.WriteLine($"Task {number} STARTED  | Thread={Thread.CurrentThread.ManagedThreadId}");
+         Thread.Sleep(TimeSpan.FromSeconds(2));
+         Console.WriteLine($"Task {number} FINISHED | Thread={Thread.CurrentThread.ManagedThreadId}");
+     }
+ }
+----------------------------------------------------------------------------------------------------------------
+ counter++ is NOT Atomic!
+
+ counter++ looks like ONE operation but is actually THREE:
+ 
+ Step 1: READ  → read value from memory into CPU register
+ Step 2: ADD   → increment value in CPU register
+ Step 3: WRITE → write new value back to memory
+-----------------------------------------------------------------------------------------------------------------
+
+ // Atomic increment (thread-safe ++)
+ Interlocked.Increment(ref variable);
+ 
+ // Atomic decrement (thread-safe --)
+ Interlocked.Decrement(ref variable);
+ 
+ // Atomic add (thread-safe +=)
+ Interlocked.Add(ref variable, value);
+ 
+ // Atomic exchange (thread-safe assignment)
+ Interlocked.Exchange(ref variable, newValue);
+ 
+ // Atomic compare and exchange
+ Interlocked.CompareExchange(ref variable, newValue, comparand);
+-----------------------------------------------------------------------------------------------------------------
+When Interlocked isn't enough (complex multi-line operations),
+ use lock to make an entire code block run by only ONE thread at a time
+
+                  │ Interlocked                    │ lock                      │
+├─────────────────────┼────────────────────────────────┼───────────────────────────┤
+│ Speed               │ ⚡ Very fast (CPU-level)       │ 🐢 Slower (OS-level)      │
+├─────────────────────┼────────────────────────────────┼───────────────────────────┤
+│ Use for             │ Single variable operations     │ Multi-line code blocks    │
+├─────────────────────┼────────────────────────────────┼───────────────────────────┤
+│ Operations          │ ++, --, +=, =                  │ Any complex logic         │
+├─────────────────────┼────────────────────────────────┼───────────────────────────┤
+│ Blocks threads?     │ ❌ No blocking                 │ ✅ Blocks waiting threads │
+├─────────────────────┼────────────────────────────────┼───────────────────────────┤
+│ Deadlock risk       │ ❌ None                        │ ⚠️ Possible if misused    │
+├─────────────────────┼────────────────────────────────┼───────────────────────────┤
+│ Example             │ Interlocked.Increment(ref x)   │ lock(obj) { x++; y--; }
+
+
+---------------------------------------------------------------------------------------------------------------
+. What is a Race Condition?
+
+ When multiple threads access and modify shared data simultaneously, and the final result depends on the unpredictable order of thread execution — giving inconsistent/wrong results.

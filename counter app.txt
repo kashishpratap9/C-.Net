@@ -1,0 +1,58 @@
+counter app 
+<p> count : {{count()}} </p>
+<button (click) ="increment()" > + </button>
+<button (click) ="decrement()" > - </button>
+<button (click) =" reset()" > Reset</button>
+
+
+//CounterComponent.ts
+
+export  class  CounterComponent{
+  count =signal(0);
+  increment(){
+   this.count.update((c) => c+1);
+ }
+   decrement(){
+     this.count.update((c) => c-1);
+  }
+ 
+  reset(){
+    this.count.set(0);
+ }
+
+}
+---------------------------------------
+signals                                                       
+  new reactive system                                                                                                       
+  it is an wrppper around the value and also provide the  notitfcation that this value is changed and update that       particular value                                                                                                          
+  create/read signals                                                                                                       
+  .set()  // html + ts                                                                                                      
+  .update() // ts                                                                                                           
+  items.mutate(a=>a.push(4)); //signal mutated re-rendering,  no sync pipe needed, synchronus                               
+                                                              
+signal with data type :                                       
+signal => reactive variable                                   
+count= signal(0);                                             
+//data type                                                   
+count = signal<number>(0);                                    
+numbers = signal<number[]>({1, 20 , 90});                     
+object = signal<{name:string, age:number}>({name:"kashish",   age:24});                                                     
+//through interface                                           
+user = signal<Interface_name>({});                            
+set()->direct replacement                                     
+this.numbers.set({100, 200, 300});                            
+                                                              
+update()-> for modification                                   
+this.numbers.update(arr=> [...arr, 400]);                     
+                                                              
+computed signal -> component apne app update ho jaye jb bhi   dependency change hoti h                                      
+count ->update krna h without using set and update            
+count= signal<number>(2);                                     
+doublecount = computed<number>(()=> this.count() * 2);        
+increment {                                                   
+  this.count.set(this.count() +1);                            
+}                                                             
+real life example :                                           
+ecommerce site                                                
+price= signal<number[]>([10, 20, 40]);                        
+total= computed<number>( () =>{ this.price().reduce(() => acc+ curr, 0)});

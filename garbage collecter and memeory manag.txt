@@ -1,0 +1,167 @@
+//garbage collecter and memeory management 
+important concepts 
+1.A managed heap is a specific kind of heap used by a managed runtime (such as .NET's CLR or Java's JVM), whereas a "normal heap" usually refers to unmanaged heap memory allocated directly by the operating system/runtime library.
+2.The CLR has no knowledge of these. When a .NET object that wraps an unmanaged resource becomes unreachable, the GC frees the managed wrapper object — but the underlying OS resource is NOT freed unless you explicitly tell it to be.
+
+example :
+When you open a file in .NET, there are actually two things involved:
+
+A managed object (e.g., FileStream) on the managed heap.
+An OS file handle owned by Windows/Linux.
+
+The GC only understands the managed object. It does not understand the OS file handle.
+
+solution :
+Correct Way: Dispose
+using System.IO;
+
+void ReadFile()
+{
+    using FileStream stream =
+        new FileStream("data.txt", FileMode.Open);
+
+    // Read file
+
+} // Dispose() automatically called
+
+Behind the scenes:
+stream.Dispose();
+
+runs immediately.
+The file handle is released right away instead of waiting for the GC.
+
+
+
+3. Examples of unmanaged resources:
+   File handles         → OS kernel object
+   Database connections → DB server socket/handle
+   Network sockets      → OS socket descriptor
+   Windows handles      → HWND, HBRUSH, HPEN
+   COM objects          → Reference-counted COM heap
+   Mutex/Semaphore      → OS synchronization primitives
+   Unmanaged memory     → Marshal.AllocHGlobal()
+
+4. SqlConnection is a .NET class (managed object), but internally it holds an unmanaged OS socket handle. The GC will free the managed wrapper but may never free the socket if you don't call Dispose().
+
+5. The CLR uses a concept called GC Roots — a set of well-known starting points from which all reachable objects can be discovered.
+6. GC Roots are the starting points that the Garbage Collector uses to determine which objects are still "alive" (reachable).
+7. gc roots -> Local Variables,Method Parameters, Static fields,CPU Registers
+8.Phase 1: SUSPENSION
+ GC must stop managed threads (Stop The World - STW)
+ This is called a "GC pause"
+
+Phase 2: MARK PHASE
+ 1. Start from ALL GC Roots
+ 2. Walk the object graph depth-first
+ 3. Mark each reachable object with a "visited
+
+Phase 3: COMPACT PHASE
+ 1. Slide live objects to fill gaps left by dead objects
+ 2. Update all references (pointers) to reflect new locations
+ -----------------------------------------------------------------------------------------------------------------------------------------------
+Mark – Start from GC roots and identify all reachable objects.
+Relocate(optional) – Calculate where surviving objects should be moved.
+Compact – Move surviving objects together to remove fragmentation.
+Update References – Fix all references to point to the new object locations.
+-------------------------------------------------------------------------------------------------------------------------------------------------
+Deterministic   = YOU decide WHEN cleanup happens (exact, predictable)
+ Non-Deterministic = SYSTEM decides WHEN cleanup happens (unknown, unpredictable)
+----------------------------------------------------------------------------------------------------------------------------------------------------
+WHY IS FINALIZE EXPENSIVE?
+
+Objects with finalizers require TWO GC cycles to be freed:
+
+ NORMAL OBJECT (no finalizer):
+ ┌─────────────────────────────────────────────────┐
+ │ GC Cycle 1: Object unreachable → FREED ✓        │
+ └─────────────────────────────────────────────────┘
+ 
+ FINALIZABLE OBJECT:
+ ┌─────────────────────────────────────────────────┐
+ │ GC Cycle 1: Object unreachable                  │
+ │   → NOT freed yet                               │
+ │   → Moved to FINALIZATION QUEUE                 │
+ │   → Promoted to NEXT GENERATION (!!)            │
+ │                                                 │
+ │ Finalizer Thread runs asynchronously:           │
+ │   → Calls ~MyClass()                            │
+ │   → Moves object to FREACHABLE QUEUE            │
+ │                                                 │
+ │ GC Cycle 2: Object in freachable queue          │
+ │   → NOW it's freed ✓                           │
+
+Cost breakdown:
+
+ 1. Extra GC cycle (2 collections vs 1)
+ 2. Object promoted to older generation (lives longer, more memory pressure)
+ 3. Dedicated Finalizer Thread must run (thread context switching)
+ 4. Objects in finalization queue are temporarily "rooted" (GC must keep them alive)
+ 5. If finalization queue backs up → OutOfMemoryException even with free memory
+
+ This is why we call GC.SuppressFinalize(this) in Dispose() — if the user properly called Dispose(), we don't need the finalizer as a safety net, so we tell the GC: "Skip finalization for this object."
+
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ public class MyResource : IDisposable
+ {
+     private bool _disposed = false;
+     private IntPtr _unmanagedHandle;   // unmanaged
+     private FileStream _managedStream; // managed (also IDisposable)
+ 
+     public MyResource()
+     {
+         _unmanagedHandle = NativeMethods.OpenHandle();
+         _managedStream = new FileStream("log.txt", FileMode.Append);
+     }
+ 
+     // PRIMARY PATH: Called by 'using' or explicit Dispose()
+     public void Dispose()
+     {
+         Dispose(true);
+         GC.SuppressFinalize(this); // Don't run finalizer - we already cleaned up
+     }
+ 
+     protected virtual void Dispose(bool disposing)
+     {
+         if (_disposed) return;
+ 
+         if (disposing)
+         {
+             // SAFE to access managed objects here
+             // (because WE called Dispose, managed objects still alive)
+             _managedStream?.Dispose();
+         }
+ 
+         // ALWAYS clean unmanaged resources
+         // (whether called from Dispose or Finalizer)
+         if (_unmanagedHandle != IntPtr.Zero)
+         {
+             NativeMethods.CloseHandle(_unmanagedHandle);
+             _unmanagedHandle = IntPtr.Zero;
+         }
+ 
+         _disposed = true;
+     }
+ 
+     // SAFETY NET: Called by GC if user forgot Dispose()
+     ~MyResource()
+     {
+         Dispose(false);
+         // Note: disposing=false means we DON'T touch managed objects
+         // because GC may have already collected them (order undefined)
+     }
+ }
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+ DI container calls Dispose() at end of each request automatically
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ GC.Collect()-> calling GC Forcefully
+
+ FORCED GC (with GC.Collect):
+ 
+ GC.Collect();   ← YOU trigger it right now
+ ├── GC runs immediately
+ ├── Clears all unreachable objects
+ └── YOU control the timing (deterministic)
+
+ GC.Collect();                    // ← force cleanup NOW
+     GC.WaitForPendingFinalizers();   // wait for finalizers
+     GC.Collect(); 

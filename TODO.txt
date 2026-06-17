@@ -1,0 +1,81 @@
+//TODO 
+TASK REVISION 
+*must[REFLECTION ]+ ATTRIBUTE 
+MVC REVISION + web api 
+DELEGATE AND EVENTS REVISION + MEMEORY MANAGEMENT ( FILE WALA PART )
+*must sql ( views , triggers, cte ..)
+
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+//MVC Revision 
+
+
+important  points :
+ViewData vs ViewBag vs TempData
+ViewData
+A dictionary — key/value pairs. Data lives only for the current request. Once the response is sent, it's gone.
+ViewBag
+ViewBag is not a separate thing — it is just a dynamic wrapper over ViewData. Same data, cleaner syntax. No dictionary brackets needed.
+Both ViewData and ViewBag share the same underlying storage , if you set ViewData["Name"], you can read it as ViewBag.Name in the view. They are two doors to the same room.
+TempData
+TempData is completely different. It is designed to survive across one redirect. It uses Session internally to store data temporarily.
+//fact 
+Important fact: TempData internally uses the Session provider by default in ASP.NET Core. This means for TempData to work, you must have builder.Services.AddSession() and app.UseSession() configured in Program.cs.
+Partial View?
+A Partial View is a reusable chunk of a View — a smaller .cshtml file that you can embed inside other views. It does not have a layout.
+Partial view filenames conventionally start with an underscore (_StudentCard.cshtml).
+
+IActionResult is an interface while ActionResult is an abstract class that implements IActionResult. ActionResult<T> is a generic wrapper that can implicitly convert both T (your model) and ActionResult — meaning you can return student directly without wrapping it in Ok(). 
+
+Content Negotiation is the process where the client and server agree on the format of the response — JSON, XML, plain text etc. The client says "I prefer this format" and the server says "OK I can do that" or "Sorry I only support these formats.
+
+
+// Program.cs
+builder.Services.AddControllers()
+    .AddXmlSerializerFormatters();  // 👈 now supports both JSON and XML
+Without this — even if client sends Accept: application/xml, server responds with JSON anyway because XML formatter is not registered.
+
+The middleware pipeline and the MVC filter pipeline are two separate pipelines that run at different levels.Middleware runs for every request even requests for static files, health checks, or unknown routes. MVC filters run only for requests that reach a controller action.
+
+
+ Custom Route Template
+Defining completely custom URL patterns that don't follow the default {controller}/{action}/{id} convention:
+csharp// Real scenario: SEO friendly URLs for a college portal
+// Instead of: /Course/Details/5
+// You want:   /courses/2024/semester-1/dotnet-programming
+
+// Conventional custom route
+app.MapControllerRoute(
+    name: "courseDetails",
+    pattern: "courses/{year}/{semester}/{courseName}",
+    defaults: new { controller = "Course", action = "Details" });
+
+// Controller
+public class CourseController : Controller
+{
+    // URL: /courses/2024/semester-1/dotnet-programming
+    public IActionResult Details(int year, string semester, string courseName)
+    {
+        var course = _context.Courses
+                             .FirstOrDefault(c =>
+                                c.Year == year &&
+                                c.Semester == semester &&
+                                c.Slug == courseName);
+        return View(course);
+    }
+}
+
+
+
+Both HTML Helpers and Tag Helpers serve the same purpose — they help you generate HTML elements in Razor views dynamically. 
+                               
+They are C# extension methods on the HtmlHelper class that generate HTML strings. You write C# code inside your HTML — which makes the view feel like a C# file rather than an HTML file.
+
+
+Tag Helpers 
+ They are C# classes that attach to standard HTML elements and enhance them server-side. Your Razor view looks like plain HTML — making it readable for both developers and designers.
+
+
+asp-for uses expression metadata — it reads your model's property name, data type, and all Data Annotation attributes ([Required], [MaxLength], [Range], [EmailAddress]) at compile time via lambda expressions. 
+
+What Directive Enables Tag Helpers in Razor Views?=>@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+

@@ -1,0 +1,272 @@
+Methods in C#:
+Static belongs to the class, not to objects.
+A static class is basically the same as a non-static class, but there's one difference: a static class can't be instantiated.
+You cannot use new Keyword
+You use ClassName.MemberName.
+example :
+Real-Life Analogy (Very Important)
+Think of a Calculator
+You don’t create a calculator object every time
+You just press buttons
+methods that just operate on input parameters and don't have to get or set any internal instance fields.
+When your program first uses a static class:
+.NET loads it
+Initializes its static fields
+Calls its static constructor (if any)
+a static class remains in memory for the lifetime of the application domain.
+Static Method Overloading vs Overriding
+Overloading ✔ allowed
+Same name, different parameters
+Overriding ❌ not allowed
+Because overriding needs inheritance
+Static classes cannot be inherited
+No Static Local Variables in C#.
+
+
+Local functions:
+A local function is:
+A function written inside another function
+It can only be used inside that outer function
+int Calculate()
+{
+    int Add(int a, int b)
+    {
+        return a + b;
+    }
+
+    return Add(2, 3);
+}
+Local functions can be declared inside:
+Methods,Constructors,Property accessors,Event accessors,Lambdas,Anonymous methods,Finalizers,Other local functions
+int Foo() => 5; // ❌ no local function allowed here
+Why this matters (team projects):
+No one can accidentally call it from another place,No misuse,Better readability,Better encapsulation
+Modifiers allowed on local functions
+Allowed:
+async
+unsafe
+static
+extern
+Local functions are private by definition.
+Local functions are private helper methods inside another method — clearer, safer, and often more efficient than lambdas.
+
+
+Extension members:
+Extension members let you:
+Add new methods / properties
+To existing classes
+Without touching their code
+Extension methods are static methods that pretend to be instance methods.
+class StringHelper
+{
+    public static int WordCount(string s)
+    {
+        return s.Split(' ').Length;
+    }
+}
+int count = StringHelper.WordCount("Hello world"); //without extension
+int count = "Hello world".WordCount();
+public static class MyExtensions //old version
+{
+    public static int WordCount(this string str)
+    {
+        return str.Split(' ').Length;
+    }
+}
+Key rule:
+Must be static
+Must be inside a static class
+First parameter has this
+//New Version 
+public static class MyExtensions
+{
+    extension(string str)
+    {
+        public int WordCount()
+        {
+            return str.Split(' ').Length;
+        }
+    }
+}
+using CustomExtensionMethods; //Extension methods are only in scope when you explicitly import the namespace
+You can extend a class or interface, but not override behavior.
+Real methods always win over extension methods.
+Compiler binding order
+Instance methods on the type
+2️⃣ Static methods on the type
+3️⃣ Extension methods (in scope)
+Extension methods:
+❌ Cannot access private members.
+
+
+Lambda expressions and anonymous functions:
+A lambda expression is a small function that:
+Has no name
+Is usually written inline
+Can be stored in a variable
+Can be passed to another method
+(a, b) => a + b
+That’s why lambdas are called anonymous functions.
+=> is called the lambda operator
+(input) => expression
+(input) => { statements }
+A delegate is a type that can store a function.
+Action<string> greet;
+Func<int, int> square;
+Any lambda expression must be converted to a delegate.
+This is VERY important.
+
+int x = 10;
+Func<int> f = () => x;
+x = 20;
+Console.WriteLine(f()); // 20A lambda is just a short, anonymous method that must be stored in a delegate.
+
+And:
+Action → no return
+Func → returns value
+Expression lambdas → can become expression trees
+Statement lambdas → normal execution
+Lambdas can capture variables (closures)
+
+LINQ = lambdas everywhere
+
+
+
+
+
+Inheritance - derive types to create more specialized behavior.
+Create a new class by reusing an existing class, then adding or changing behavior.
+A derived class implicitly gains all the members of the base class, except constructors and finalizers.
+A finalizer is a method that runs automatically when the garbage collector decides that an object is no longer needed.
+Why Do We Need a Finalizer?
+The .NET garbage collector only cleans managed memory.
+But some resources are not managed by .NET, such as:
+File handles
+Database connections
+Network sockets
+Unmanaged memory
+OS handles
+Native pointers
+virtual
+public virtual void DoWork() { }
+
+
+Means:
+
+“Derived classes MAY override this”
+override
+public override void DoWork() { }
+
+
+Means:
+
+“I am replacing base behavior”
+🔹 abstract
+public abstract void DoWork();
+
+
+Means:
+
+“Derived class MUST implement this”
+
+bstract classes (WHY they exist)
+public abstract class Shape
+{
+    public abstract double Area();
+}
+
+
+Rules:
+Cannot create objects
+Can contain abstract methodd
+Forces derived classes to implement behavior
+
+2️⃣ Preventing inheritance — sealed
+sealed class Utility { }
+Meaning:
+Nobody can inherit from this class
+
+
+
+
+Access Modifiers in C#:
+private
+private int age;
+Meaning:
+Only usable inside the same class
+
+protected
+protected int salary;
+Meaning:
+Accessible in:
+Same class
+Derived classes (inheritance)
+
+internal
+internal int officeId;
+Meaning:
+Accessible only inside the same assembly (project)
+
+
+private protected (confusing but important)
+private protected int code;
+
+Meaning:
+
+Accessible ONLY IF BOTH are true:
+Same assembly
+Same class or derived class
+
+
+protected internal
+protected internal int id;
+
+Meaning:
+Accessible if EITHER:
+Same assembly
+OR
+Derived class (even in another assembly)
+
+
+public
+public int RollNumber;
+Meaning:
+Accessible from anywhere
+
+
+
+Partial Classes & Partial Members
+In C#:
+partial means: “This is only a part. The rest exists somewhere else.”
+At compile time, C#:
+Collects all parts
+Glues them together
+Creates ONE final class
+At runtime, there is NO such thing as a partial class.
+why do we need 
+Multiple developers working together
+Auto-generated code
+Source Generators
+
+RULES of partial classes:
+ALL parts must use partial
+All parts must be in the same assembly
+Only one base class
+✔️ Multiple interfaces allowed
+Allowed
+partial class
+partial struct
+partial interface
+nested partial types
+❌ Not allowed
+enum
+delegate
+A partial member:
+
+Declared in one file
+
+Implemented in another file
+
+Or not implemented at all
+
+	

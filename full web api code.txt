@@ -1,0 +1,482 @@
+//full web api code 
+ Full Example with DB Call
+
+🗂️ Complete Folder Structure
+
+ ProductAPI/
+ ├── Controllers/
+ │   └── ProductsController.cs
+ ├── Services/
+ │   ├── IProductService.cs
+ │   └── ProductService.cs
+ ├── Repositories/
+ │   ├── IProductRepository.cs
+ │   └── ProductRepository.cs
+ ├── DTOs/
+ │   ├── CreateProductDto.cs
+ │   ├── UpdateProductDto.cs
+ │   └── ProductResponseDto.cs
+ ├── Models/
+ │   └── Product.cs              ← DB Entity
+ ├── Data/
+ │   └── AppDbContext.cs
+ └── Program.cs
+
+------------------------------------------------------------------------------------------------------------------------------------
+
+📄 1. Models/Product.cs — The DB Entity
+
+ namespace ProductAPI.Models;
+ 
+ public class Product
+ {
+     public int Id { get; set; }
+     public string Name { get; set; } = string.Empty;
+     public decimal Price { get; set; }
+     public string Category { get; set; } = string.Empty;
+     public bool IsActive { get; set; } = true;
+     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+ }
+
+------------------------------------------------------------------------------------------------------------------------------------
+
+📄 2. Data/AppDbContext.cs — EF Core DB Context
+
+ using Microsoft.EntityFrameworkCore;
+ using ProductAPI.Models;
+ 
+ namespace ProductAPI.Data;
+ 
+ public class AppDbContext : DbContext
+ {
+     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+ 
+     public DbSet<Product> Products { get; set; }
+ 
+     protected override void OnModelCreating(ModelBuilder modelBuilder)
+     {
+         // Seed data
+         modelBuilder.Entity<Product>().HasData(
+             new Product { Id = 1, Name = "Laptop", Price = 75000, Category = "Electronics" },
+             new Product { Id = 2, Name = "Headphones", Price = 3500, Category = "Electronics" }
+         );
+     }
+ }
+
+------------------------------------------------------------------------------------------------------------------------------------
+
+📄 3. DTOs/
+
+ // DTOs/CreateProductDto.cs
+ namespace ProductAPI.DTOs;
+ 
+ public class CreateProductDto
+ {
+     [Required]
+     [StringLength(100, MinimumLength = 2)]
+     public string Name { get; set; } = string.Empty;
+ 
+     [Required]
+     [Range(1, 10_000_000)]
+     public decimal Price { get; set; }
+ 
+     [Required]
+     public string Category { get; set; } = string.Empty;
+ }
+ 
+ // DTOs/ProductResponseDto.cs
+ namespace ProductAPI.DTOs;
+ 
+ public class ProductResponseDto
+ {
+     public int Id { get; set; }
+     public string Name { get; set; } = string.Empty;
+     public decimal Price { get; set; }
+     public string Category { get; set; } = string.Empty;
+ }
+ 
+ // DTOs/UpdateProductDto.cs
+ namespace ProductAPI.DTOs;
+ 
+ public class UpdateProductDto
+ {
+     [StringLength(100)]
+     public string? Name { get; set; }
+ 
+     [Range(1, 10_000_000)]
+     public decimal? Price { get; set; }
+ }
+
+------------------------------------------------------------------------------------------------------------------------------------
+
+📄 4. Repositories/IProductRepository.cs
+
+ using ProductAPI.Models;
+ 
+ namespace ProductAPI.Repositories;
+ 
+ public interface IProductRepository
+ {
+     Task<IEnumerable<Product>> GetAllAsync();
+     Task<Product?> GetByIdAsync(int id);
+     Task<Product> AddAsync(Product product);
+     Task UpdateAsync(Product product);
+     Task DeleteAsync(Product product);
+     Task<bool> ExistsAsync(int id);
+ }
+
+------------------------------------------------------------------------------------------------------------------------------------
+
+📄 5. Repositories/ProductRepository.cs
+
+ using Microsoft.EntityFrameworkCore;
+ using ProductAPI.Data;
+ using ProductAPI.Models;
+ 
+ namespace ProductAPI.Repositories;
+ 
+ public class ProductRepository : IProductRepository
+ {
+     private readonly AppDbContext _context;
+ 
+     // AppDbContext injected via DI — NOT newed up manually
+     public ProductRepository(AppDbContext context)
+     {
+         _context = context;
+     }
+ 
+     public async Task<IEnumerable<Product>> GetAllAsync()
+     {
+         return await _context.Products
+             .Where(p => p.IsActive)
+             .AsNoTracking()          // ← Performance: read-only, no change tracking
+             .ToListAsync();
+     }
+ 
+     public async Task<Product?> GetByIdAsync(int id)
+     {
+         return await _context.Products
+             .AsNoTracking()
+             .FirstOrDefaultAsync(p => p.Id == id && p.IsActive);
+     }
+ 
+     public async Task<Product> AddAsync(Product product)
+     {
+         _context.Products.Add(product);
+         await _context.SaveChangesAsync();
+         return product;              // Id is now populated by EF after insert
+     }
+ 
+     public async Task UpdateAsync(Product product)
+     {
+         _context.Products.Update(product);
+         await _context.SaveChangesAsync();
+     }
+ 
+     public async Task DeleteAsync(Product product)
+     {
+         _context.Products.Remove(product);
+         await _context.SaveChangesAsync();
+     }
+ 
+     public async Task<bool> ExistsAsync(int id)
+     {
+         return await _context.Products.AnyAsync(p => p.Id == id);
+     }
+ }
+
+------------------------------------------------------------------------------------------------------------------------------------
+
+📄 6. Services/IProductService.cs
+
+ using ProductAPI.DTOs;
+ 
+ namespace ProductAPI.Services;
+ 
+ public interface IProductService
+ {
+     Task<IEnumerable<ProductResponseDto>> GetAllProductsAsync();
+     Task<ProductResponseDto?> GetProductByIdAsync(int id);
+     Task<ProductResponseDto> CreateProductAsync(CreateProductDto dto);
+     Task<bool> UpdateProductAsync(int id, UpdateProductDto dto);
+     Task<bool> DeleteProductAsync(int id);
+ }
+
+------------------------------------------------------------------------------------------------------------------------------------
+
+📄 7. Services/ProductService.cs
+
+ using ProductAPI.DTOs;
+ using ProductAPI.Models;
+ using ProductAPI.Repositories;
+ 
+ namespace ProductAPI.Services;
+ 
+ public class ProductService : IProductService
+ {
+     private readonly IProductRepository _repository;
+ 
+     // ✅ Depends on INTERFACE, not concrete class
+     public ProductService(IProductRepository repository)
+     {
+         _repository = repository;
+     }
+ 
+     public async Task<IEnumerable<ProductResponseDto>> GetAllProductsAsync()
+     {
+         var products = await _repository.GetAllAsync();
+ 
+         // Map Entity → DTO (business layer controls what goes out)
+         return products.Select(p => new ProductResponseDto
+         {
+             Id = p.Id,
+             Name = p.Name,
+             Price = p.Price,
+             Category = p.Category
+         });
+     }
+ 
+     public async Task<ProductResponseDto?> GetProductByIdAsync(int id)
+     {
+         var product = await _repository.GetByIdAsync(id);
+ 
+         if (product == null) return null;
+ 
+         return new ProductResponseDto
+         {
+             Id = product.Id,
+             Name = product.Name,
+             Price = product.Price,
+             Category = product.Category
+         };
+     }
+ 
+     public async Task<ProductResponseDto> CreateProductAsync(CreateProductDto dto)
+     {
+         // 🧠 Business logic lives HERE, not in controller or repository
+         var product = new Product
+         {
+             Name = dto.Name.Trim(),                  // sanitize input
+             Price = Math.Round(dto.Price, 2),        // ensure 2 decimal places
+             Category = dto.Category,
+             CreatedAt = DateTime.UtcNow
+         };
+ 
+         var created = await _repository.AddAsync(product);
+ 
+         return new ProductResponseDto
+         {
+             Id = created.Id,
+             Name = created.Name,
+             Price = created.Price,
+             Category = created.Category
+         };
+     }
+ 
+     public async Task<bool> UpdateProductAsync(int id, UpdateProductDto dto)
+     {
+         var product = await _repository.GetByIdAsync(id);
+         if (product == null) return false;
+ 
+         // Only update fields that are provided (PATCH behavior)
+         if (dto.Name != null) product.Name = dto.Name;
+         if (dto.Price.HasValue) product.Price = dto.Price.Value;
+ 
+         await _repository.UpdateAsync(product);
+         return true;
+     }
+ 
+     public async Task<bool> DeleteProductAsync(int id)
+     {
+         var product = await _repository.GetByIdAsync(id);
+         if (product == null) return false;
+ 
+         await _repository.DeleteAsync(product);
+         return true;
+     }
+ }
+
+------------------------------------------------------------------------------------------------------------------------------------
+
+📄 8. Controllers/ProductsController.cs
+
+ using Microsoft.AspNetCore.Mvc;
+ using ProductAPI.DTOs;
+ using ProductAPI.Services;
+ 
+ namespace ProductAPI.Controllers;
+ 
+ [ApiController]
+ [Route("api/[controller]")]
+ public class ProductsController : ControllerBase
+ {
+     private readonly IProductService _service;
+ 
+     // ✅ Depends on SERVICE INTERFACE, not concrete class
+     public ProductsController(IProductService service)
+     {
+         _service = service;
+     }
+ 
+     // GET /api/products
+     [HttpGet]
+     public async Task<IActionResult> GetAll()
+     {
+         var products = await _service.GetAllProductsAsync();
+         return Ok(products);
+     }
+ 
+     // GET /api/products/1
+     [HttpGet("{id:int}")]
+     public async Task<IActionResult> GetById(int id)
+     {
+         var product = await _service.GetProductByIdAsync(id);
+ 
+         if (product == null)
+             return NotFound(new { message = $"Product with id {id} not found." });
+ 
+         return Ok(product);
+     }
+ 
+     // POST /api/products
+     [HttpPost]
+     public async Task<IActionResult> Create([FromBody] CreateProductDto dto)
+     {
+         // [ApiController] auto-validates dto — no need for if(!ModelState.IsValid)
+         var created = await _service.CreateProductAsync(dto);
+ 
+         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+     }
+ 
+     // PATCH /api/products/1
+     [HttpPatch("{id:int}")]
+     public async Task<IActionResult> Update(int id, [FromBody] UpdateProductDto dto)
+     {
+         var updated = await _service.UpdateProductAsync(id, dto);
+ 
+         if (!updated)
+             return NotFound(new { message = $"Product {id} not found." });
+ 
+         return NoContent();
+     }
+ 
+     // DELETE /api/products/1
+     [HttpDelete("{id:int}")]
+     public async Task<IActionResult> Delete(int id)
+     {
+         var deleted = await _service.DeleteProductAsync(id);
+ 
+         if (!deleted)
+             return NotFound(new { message = $"Product {id} not found." });
+ 
+         return NoContent();
+     }
+ }
+
+------------------------------------------------------------------------------------------------------------------------------------
+
+📄 9. Program.cs — Wire Everything Together
+
+ using Microsoft.EntityFrameworkCore;
+ using ProductAPI.Data;
+ using ProductAPI.Repositories;
+ using ProductAPI.Services;
+ 
+ var builder = WebApplication.CreateBuilder(args);
+ 
+ builder.Services.AddControllers();
+ 
+ // Register EF Core with SQL Server
+ builder.Services.AddDbContext<AppDbContext>(options =>
+     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+ 
+ // ✅ Register Repository: Interface → Implementation
+ // Scoped = new instance per HTTP request (correct for EF Core)
+ builder.Services.AddScoped<IProductRepository, ProductRepository>();
+ 
+ // ✅ Register Service: Interface → Implementation
+ builder.Services.AddScoped<IProductService, ProductService>();
+ 
+ builder.Services.AddEndpointsApiExplorer();
+ builder.Services.AddSwaggerGen();
+ 
+ var app = builder.Build();
+ 
+ app.UseSwagger();
+ app.UseSwaggerUI();
+ app.UseAuthorization();
+ app.MapControllers();
+ app.Run();
+
+-----------------------------------------------------------------------------------------------------------------
+//folderStructure
+MyStoreApi/
+ │
+ ├── Controllers/
+ │   └── v1/
+ │       └── ProductsController.cs
+ │
+ ├── Services/
+ │   ├── Interfaces/
+ │   │   └── IProductService.cs
+ │   └── ProductService.cs
+ │
+ ├── Repositories/
+ │   ├── Interfaces/
+ │   │   └── IProductRepository.cs
+ │   └── ProductRepository.cs
+ │
+ ├── Models/                            ← DB Entities
+ │   └── Product.cs
+ │
+ ├── DTOs/
+ │   ├── Product/
+ │   │   ├── ProductResponseDto.cs
+ │   │   ├── CreateProductDto.cs
+ │   │   └── UpdateProductDto.cs
+ │   └── Common/
+ │       ├── PagedResponseDto.cs
+ │       └── ApiErrorResponse.cs
+ │
+ ├── Data/
+ │   └── AppDbContext.cs
+ │
+ ├── Middleware/
+ │   └── ExceptionHandlingMiddleware.cs
+ │
+ ├── Extensions/
+ │   └── ServiceCollectionExtensions.cs ← Clean up Program.cs
+ │
+ ├── Properties/
+ │   └── launchSettings.json
+ │
+ ├── appsettings.json
+ ├── appsettings.Development.json
+ ├── Program.cs
+ └── MyStoreApi.csproj
+------------------------------------------------------------------------------------------------------------------
+What is the difference between IConfiguration and IOptions<T>?
+
+ IConfiguration = dynamic, string-based access. IOptions<T> = strongly typed, validated at startup, supports change detection. Always prefer IOptions<T> for structured config sections.
+-----------------------------------------------------------------------------------------------------------------
+ Web APIs use attribute routing — it's explicit, predictable, and supports complex hierarchical routes.
+ What is [NonAction] used for?
+
+ [ApiController]
+ [Route("api/[controller]")]
+ public class ProductsController : ControllerBase
+ {
+     [HttpGet]
+     public IActionResult GetAll() { ... }  // ← Exposed as API endpoint
+ 
+     [NonAction]                             // ← NOT an endpoint
+     public string BuildCacheKey(int id)     // ← Helper method, private logic
+         => $"product_{id}";
+ }
+
+
+ [ApiController] adds 4 behaviors: automatic model validation (auto 400), [FromBody] inference, binding source inference, and RFC 7807 problem details format
+
+-----------------------------------------------------------------------------------------------------------------
+ActionResult<T> is strongly typed — it tells Swagger the response type AND you can return either T directly or IActionResult.
+ 

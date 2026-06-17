@@ -1,0 +1,932 @@
+//Angular 
+//creation of the componenet 
+
+import {Component} from "@angular/core";
+
+@Component({
+ selector: 'app-signin',
+template : `<h2>Sign-In</h2>`
+styles:[`
+   h2 {
+    color: blue;
+   }
+ `]
+ 
+})
+
+export class SigninComponent{
+title =" Sign-in Page"
+
+}
+
+//decorator 
+ A decorator is a special function that attaches extra information (metadata) to a class — telling Angular what this class is and how to use it.
+
+ @Component   → marks a class as a Component
+ @Injectable  → marks a class as a Service
+ @NgModule    → marks a class as a Module
+ @Pipe        → marks a class as a Pipe
+ @Directive   → marks a class as a Directive
+ @Input()     → marks a property to receive data from parent
+ @Output()    → marks a property to send data to parent
+-----------------------------------------------------------------------------------------------------------------
+
+property binding 
+it  is one way  data binding that binds the DOM  elements property  to a value from a component class dynamically.
+It's different from interpolation — interpolation is for displaying text, property binding is for setting element properties like src, disabled, type, placeholder.
+// .ts file
+ imageUrl: string = "https://example.com/photo.jpg";
+ isDisabled: boolean = true;
+
+ <!-- .html file -->
+ <img [src]="imageUrl" />
+ <button [disabled]="isDisabled">Submit</button> 
+
+ // .ts
+ imageUrl = "https://api.example.com/user/avatar.jpg";
+ isDisabled = false;
+ inputType = "password";
+ btnColor = "primary";
+ hintText = "Enter your email";
+
+ <!-- Image source -->
+ <img [src]="imageUrl" />
+ 
+ <!-- Button state -->
+ <button [disabled]="isDisabled">Login</button>
+ 
+ <!-- Input type (password/text toggle) -->
+ <input [type]="inputType" />
+ 
+//.ts
+IsActive=true;
+//.html
+<div [class.active]="IsActive" </div>
+
+//.ts
+boxWidth =100px;
+boxColor="red";
+
+//.html
+<div [style.width.px]="boxWidth" </div>
+
+//signal as an property binding 
+count =signal(0);
+
+//.html 
+<p [InnerText] = "'count+' + count()"</p>
+┌───────────────┬─────────────────────────────┬────────────────────────────┐
+│               │ Interpolation {{ }}         │ Property Binding [ ]       │
+├───────────────┼─────────────────────────────┼────────────────────────────┤
+│ Use for       │ Displaying text in template │ Setting element properties │
+├───────────────┼─────────────────────────────┼────────────────────────────┤
+│ Example       │ <h1>{{ title }}</h1>        │ <img [src]="url" />        │
+├───────────────┼─────────────────────────────┼────────────────────────────┤
+│ Data flow     │ Component → View            │ Component → View           │
+├───────────────┼─────────────────────────────┼────────────────────────────┤
+│ Type          │ Always string output        │ Any type (boolean, object) │
+└───────────────┴─────────────────────────────┴────────────────────────────
+
+-----------------------------------------------------------------------------------------------------------------
+Difference between attribute and DOM 
+Angular is not setting the HTML attribute. It is setting the DOM property:
+ ATTRIBUTE → lives in HTML (what you write)  → always a STRING
+ PROPERTY  → lives in DOM (what browser uses) → any type (boolean, number, object)
+input value
+ <!-- ATTRIBUTE (static, set once) -->
+ <input value="hello">
+
+ User types "world" in the input box
+ Attribute  → still "hello"  (never changes)
+ Property   → now "world"    (reflects current state)
+
+ // .ts
+ defaultText = "hello";
+ <!-- PROPERTY BINDING (dynamic) -->
+ <input [value]="defaultText" />
+ <!--  Updates if defaultText changes in .ts -->
+
+----------------------------------------------------------------------------------------------------------------
+Event binding lets us listen to user actions in the HTML template and call a function in the component class in response. Data flows View → Component (opposite of property binding).
+Counter (Basic)
+
+ // .ts
+ count = 0;
+ 
+ increment() {
+   this.count++;
+ }
+
+ <!-- .html -->
+ <button (click)="increment()">Click Me</button>
+ <p>Count: {{ count }}</p>
+
+ $event is a built-in Angular keyword that captures the actual browser event object contains all info about what happened (which key, which element, mouse position etc.)
+ // .ts
+ showEvent(e: any) {
+   console.log(e);         // full MouseEvent / KeyboardEvent object
+   console.log(e.target);  // the element that was clicked
+   console.log(e.type);    // "click", "input", "keyup" etc.
+ }
+
+ <button (click)="showEvent($event)">Show</button>
+-------
+ username = '';
+ 
+ updateUsername(value: string) {
+   this.username = value;
+ }
+
+ <input (input)="updateUsername($event.target.value)" />
+ <p>Your Name: {{ username }}</p>
+
+ User types "Kashish"
+      ↓
+ (input) event fires
+      ↓
+ $event = InputEvent object
+ $event.target = <input> element
+ $event.target.value = "Kashish"
+      ↓
+ updateUsername("Kashish") called
+      ↓
+ username = "Kashish" → UI updates
+----
+ // .ts
+ handleSubmit(e: any) {
+   e.preventDefault();  // stops page reload (default form behavior)
+   console.log("Form submitted");
+ }
+
+ <form (submit)="handleSubmit($event)">
+   <input placeholder="Email" />
+   <button>Submit</button>
+ </form>
+ e.preventDefault()?
+ By default, HTML form submit reloads the page. We stop that and handle it ourselves in Angular.
+
+
+ (click)       → button clicked
+ (input)       → user types in input field -> usecases ->live search , form handling, validation , dynamic filtering 
+ (change)      → value changed (dropdowns)
+ (submit)      → form submitted
+ (keyup)       → key released
+ (keydown)     → key pressed
+ (mouseover)   → mouse hovers
+ (focus)       → element focused
+ (blur)        → element loses focus
+--------------------------------------------------------------------------------------------------------------
+Data Type in angular:
+:string
+:number 
+:boolean 
+:any 
+:unknown 
+:null
+:undefined
+union type concept 
+apiresponse : string | null | number = "dgjda"
+---------------------------------------------------------------------------------------------------------------
+get set input  value  field 
+--through function + event 
+--through $event(event object)
+<input (input) = "city =$event.target.value" </input>
+--template refernce variable :
+<input #userinput placeholder = "Enter name" >
+<button (click) = "getEmail(userinput.value)"></button>
+<p> Email: {{email}} </p>
+--------------------------------------------------------------------------------------------------------------
+@if-@else
+
+
+---------------------------------------------------------------------------
+signals-> reactive value container that automatically notifies angular when its value change so only the affected part of ui re-render.
+signals are writable.
+
+computed -> read only signal that automatically drives  its value from one or more other signals.
+no set and update  is used for computed  signal 
+if recalculate itself whenever the signal it depends on changes
+example => add to cart calculation and api response
+
+Add to Cartand Api response 
+
+ @Component({ ... })
+ export class CartComponent {
+ 
+   itemCount = signal(0);
+   pricePerItem = signal(499);
+ 
+   // Computed — auto-calculates total whenever count or price changes
+   totalPrice = computed(() => this.itemCount() * this.pricePerItem()); 
+   gstAmount  = computed(() => this.totalPrice() * 0.18);         
+   grandTotal = computed(() => this.totalPrice() + this.gstAmount());         addToCart()    { this.itemCount.update(c => c + 1); }
+   removeFromCart() { this.itemCount.update(c => c - 1); }
+ }
+
+ <p>Items:       {{ itemCount() }}</p>
+ <p>Przunt() }}</p>   <!-- auto updates -->
+ <p>Grand Total: ₹{{ grandTotal() }}</p>  <!-- auto updates -->
+ 
+ <button (click)="addToCart()">Add to Cart 🛒</button>
+
+ User clicks "Add to Cart"
+         ↓
+   itemCount → 1
+         ↓
+   totalPrice  = 1 × 499  = ₹499   ✅ auto
+   gstAmount   = 499 × 0.18 = ₹89  ✅ auto
+   grandTotal  = 499 + 89  = ₹588  ✅ auto
+
+read only , lazy loading , cached and chainable
+
+real time example -> we are using computed signal in excel 
+
+effect is an function that automatically runs whenever  a signal it read changes. it is used for the side effect -> the things that are not going to create or return  a value
+
+
+effect vs computed — Core Difference
+
+ computed()  →  "Give me a NEW VALUE based on signal"   (value creation)
+ effect()    →  "Run this CODE when signal changes"     (side effect)
+
+
+                │ computed     │ effect                    │
+├────────────────┼──────────────┼───────────────────────────┤
+│ Purpose        │ Derive a     │ Run side effects          │
+│                │ value        │                           │
+├────────────────┼──────────────┼───────────────────────────┤
+│ Returns        │ New signal   │ Nothing (void)            │
+│                │ value        │                           │
+├────────────────┼──────────────┼───────────────────────────┤
+│ Use for        │ Calculations │ Logs, API, localStorage   │
+├────────────────┼──────────────┼───────────────────────────┤
+│ Read-only?     │ Yes          │ Yes (can't set signals    │
+│                │              │ inside) 
+
+username = signal('Kashish');
+ 
+ constructor() {
+   effect(() => {
+     //Saves to localStorage every time username changes
+     localStorage.setItem('username', this.username());
+     console.log('Saved to localStorage:', this.username());
+   });
+ }
+ 
+ updateName(newName: string) {
+   this.username.set(newName);
+ }
+---------------------------------------------------------------------------
+Pipe: Pipes are used for data formatting in the template — they transform how data is displayed without changing the actual value in the component.
+ // app.module.ts or standalone
+ import { CommonModule } from '@angular/common';
+
+<h1>{{ lName | uppercase }}</h1>         <!-- KASHISH -->
+ <h2>{{ uName | lowercase }}</h2>         <!-- kashish -->
+ 
+ <!-- Date Pipes -->
+ <p>{{ today | date: 'short' }}</p>       <!-- 6/4/26, 9:51 AM -->
+ <p>{{ today | date: 'fullDate' }}</p>    <!-- Wednesday, June 4, 2026 -->
+ <p>{{ today | date: 'dd/MM/yyyy' }}</p>  <!-- 04/06/2026 -->
+ 
+ <!-- Currency Pipes -->
+ <p>{{ amount | currency: 'INR' }}</p>              <!-- ₹2,500.00 -->
+ <p>{{ amount | currency: 'USD' }}</p>              <!-- $2,500.00 -->
+ <p>{{ amount | currency: 'INR':'symbol':'1.0-0' }}</p>  <!-- ₹2,500 -->
+ 
+ <!-- Percent Pipe -->
+ <p>{{ per | percent }}</p>               <!-- 35% -->
+ <p>{{ per | percent: '1.1-2' }}</p>      <!-- 35.00% -->
+ 
+ <!-- JSON Pipe (debugging) -->
+ <p>{{ user | json }}</p>   <!-- { "name": "kashish", "city": "Delhi" } -->
+
+
+//custom pipe:
+we create custom pipes using ng g p which implements the PipeTransform interface with a transform() method
+
+ Short Name Pipe
+ ng g p pipe/shortName
+short-name.pipe.ts
+ import { Pipe, PipeTransform } from '@angular/core';
+ 
+ @Pipe({
+   name: 'shortName'
+ })
+ export class ShortNamePipe implements PipeTransform {
+ 
+   transform(fullName: string): string {
+     const parts = fullName.split(' ');
+ 
+     if (parts.length < 2) return fullName;   // safety check
+ 
+     const first = parts[0].charAt(0).toUpperCase();  // "K"
+     const last  = parts[1];                           // "Pratap"
+ 
+     return `${first}. ${last}`;              // "K. Pratap"
+   }
+ }
+
+ Currency Converter Pipe
+ ng g p pipe/convert
+
+convert.pipe.ts
+
+ import { Pipe, PipeTransform } from '@angular/core';
+ 
+ @Pipe({
+   name: 'convert'
+ })
+ export class ConvertPipe implements PipeTransform {
+ 
+   // amount = USD value, rate = conversion rate
+   transform(amount: number, rate: number): number {
+     return amount * rate;
+   }
+ }
+
+app.component.ts
+ export class AppComponent {
+   usd       = 100;
+   usdToInr  = 83.5;   // live rate
+   usdToEur  = 0.92;
+ }
+
+app.component.html
+ <p>USD: ${{ usd }}</p>
+ <p>INR: ₹{{ usd | convert: usdToInr }}</p>   <!-- ₹8350 -->
+ <p>EUR: €{{ usd | convert: usdToEur }}</p>   <!-- €92   -->
+
+---------------------------------------------------------------------------Internal working of signals:
+ fine grained reactivity                                        
+  -angular update the only part where signal is changed          
+  fast ui update                                                 
+  signal graph :                                                 
+  nodes -> signal                                                
+  edges->dependencies ( computed , effect , template )           
+  avoid over-rendering
+---------------------------------------------------------------------------
+ two way binding                                               
+  view<-> component                                             
+  old => [(ngModel)], FormModule                                
+  username="kashish"                                            
+  <input [(ngModel)]="username"/>                               
+  <p> {{username}}</p>                                          
+  //new app -> reactive form                                                     
+  name = signal("kashish")                                      
+  //property binding + event binding                            
+  <input [value]= "name()" (input) = name.set($event.target.v   
+  alue)" />                                                     
+  <p> {{username}}</p>  
+
+
+
+//app.ts 
+user = signal<{name:string , age :number }>({ name:"kashish", age: 21});
+
+updateName(value:string){
+ this.user.update(user=>({ ...user, name:value}));
+}
+
+
+updateName(){
+ this.user.update(user=>({ ...user, age:user.age+1}));
+}
+
+
+---------------------------------------------------------------------------
+
+PART 2: Parent → Child (Input Signal)
+
+Flow
+
+ Parent has data  →  passes via [name]  →  Child receives via input()
+
+app.ts (Parent)
+ import { ChildComponent } from './child/child.component';
+ 
+ @Component({
+   selector: 'app-root',
+   imports: [ChildComponent],
+   templateUrl: './app.component.html'
+ })
+ export class AppComponent {
+   username: string = 'kashish';
+ }
+
+app.html (Parent)
+ <app-child [name]="username"></app-child>
+
+child.ts
+ import { input } from '@angular/core';
+ 
+ @Component({
+   selector: 'app-child',
+   templateUrl: './child.component.html'
+ })
+ export class ChildComponent {
+   name = input<string>();    // signal-based input
+ }
+
+child.html
+ <p>Username from Parent: {{ name() }}</p>
+
+
+PART 3: Child → Parent (@Output + EventEmitter)
+
+Flow
+
+ Child emits event  →  Parent listens via (notify)  →  Parent updates
+
+child.ts
+ import { Output, EventEmitter } from '@angular/core';
+ 
+ @Component({ selector: 'app-child', ... })
+ export class ChildComponent {
+ 
+   @Output() notify = new EventEmitter<string>();
+ 
+   sendToParent() {
+     this.notify.emit('Hello from Child! 👋');
+   }
+ }
+
+child.html
+ <button (click)="sendToParent()">Send to Parent</button>
+
+app.ts (Parent)
+ export class AppComponent {
+   message: string = '';
+ 
+   onMessage(msg: string) {
+     this.message = msg;       // receives child's data
+   }
+ }
+
+app.html (Parent)
+ <app-child (notify)="onMessage($event)"></app-child>
+ <p>{{ message }}</p>
+
+
+
+PART 4: Signal Approach — No EventEmitter! 
+
+Flow
+
+ Child has signal  →  Parent reads via #templateRef  →  No @Output needed!
+
+child.ts
+
+ export class ChildComponent {
+   message = signal('');         // signal inside child
+ 
+   updateMessage() {
+     this.message.set('Updated from Child! ✅');
+   }
+ }
+
+child.html
+
+ <button (click)="updateMessage()">Update</button>
+
+app.html (Parent)
+
+ <!-- #child = template reference to ChildComponent -->
+ <app-child #child></app-child>
+ 
+ <!-- Parent directly reads child's signal! -->
+ <p>{{ child.message() }}</p>
+
+
+
+🆚 EventEmitter vs Signal Approach
+
+                 @Output EventEmitter      Signal + #ref  
+├─────────────────┼────────────────────────┼────────────────┤
+│ Boilerplate     │ More code ❌           │ Minimal ✅     │
+├─────────────────┼────────────────────────┼────────────────┤
+│ Direction       │ Child → Parent only    │ Direct access  │
+├─────────────────┼────────────────────────┼────────────────┤
+│ Complexity      │ Medium                 │ Simple         │
+├─────────────────┼────────────────────────┼────────────────┤
+│ Best for        │ Actions/events         │ Reactive state │
+
+----------------------------------------------------------------
+
+🏪 Real-Time Use Cases
+
+Use Case 1: Search Bar (Parent → Child)
+
+ Parent holds search query
+       ↓  [query]="searchText"
+ Child receives & filters products list
+
+Use Case 2: Login Form (Child → Parent)
+
+ Child has login form
+       ↓  @Output() loginSuccess.emit(userData)
+ Parent receives user data → navigates to dashboard
+
+--------------------------------------------------------------------------
+A Store is a centralized place to hold and manage application state — a single source of truth that any component can read or update without passing data through props or events.
+
+
+Counter Store
+
+core/store/counter.store.ts
+
+ import { Injectable, signal } from '@angular/core';
+ 
+ @Injectable({
+   providedIn: 'root'    // ← singleton, available everywhere
+ })
+ export class CounterStore {
+ 
+   // 🔵 State
+   count = signal(0);
+ 
+   // 🟢 Actions
+   increment() { this.count.update(v => v + 1); }
+   decrement() { this.count.update(v => v - 1); }
+   reset()     { this.count.set(0); }
+ }
+
+app.component.ts
+
+ import { CounterStore } from './core/store/counter.store';
+ 
+ @Component({
+   selector: 'app-root',
+   template: `
+     <h2>Count: {{ cs.count() }}</h2>
+     <button (click)="cs.increment()">+</button>
+     <button (click)="cs.decrement()">-</button>
+     <button (click)="cs.reset()">Reset</button>
+   `
+ })
+ export class AppComponent {
+   constructor(public cs: CounterStore) {}
+ }
+
+
+A Signal Store is a @Injectable service with signals that acts as a global state manager — any component can inject it and reactively read or update shared state.
+
+-------------------------------------
+ forms with signals :                                       
+  name=signal('');                                           
+  email=signal('');                                          
+  submitForm(){                                              
+   console.log(`${this.name()}  ${this.email()}`);                            
+  }                                                          
+  [(ngModel)]                                                
+  (ngModelChange)                                         
+  <input  [(ngModel)] ="name" (ngModelChange) =             "name.set($event)" />   
+
+<input  [(ngModel)] ="email" (ngModelChange) =             "email.set($event)" />                                    
+                        
+<br><br>
+<button (click)= "submitForm()"></button>  
+<p> Name: {{name()}}</p>
+<p> email:{{email()}}</p> 
+
+                                  
+  //ReactiveFormsModule , FormBuilder   => @angular/forms                      
+  userSignal = signal({name:'', email:''});                  
+  form:any                                                   
+  constructor(private fb: FormBuilder){                      
+   this.form = this.fb.group({ //empty form                  
+      name: [''],                                            
+      email: ['']                                            
+  })                                                         
+  }
+  
+  this.form.valueChanges.subscribe((value: any) => {            
+  this.userSignal.set(value);                                                          
+                                                             
+  });
+ submitForm(){                                                 
+   console.log(`${this.userSignal().name} ${this.userSignal().email}`)                     
+                                                                
+                                                                
+  //.html                                                       
+  <form [formGroup]="form">                                     
+  <input formControlName= "name" >                              
+  <br><br> 
+ <input formControlName= "email" >                                                      
+                                                                
+  </form>                                                       
+                                                                
+  //button click part  
+   <button (click)= "submitForm()"></button>                                       
+  <p> Name: {{form.get('name')?.value}}</p>
+<p> Name: {{form.get('email')?.value}}</p>
+
+<p> {{ userSignal()| json }}</p>
+
+
+ Why would you use Signals with Forms?
+
+ Forms give you form state (validation, value). Signals give you reactive app state. Combining them means when a form changes, your signal updates too — so other components, computed values, and effects that depend on that signal automatically react without manual syncing.
+
+How do you sync a Reactive Form with a Signal?
+Subscribe to valu eChanges observable and call signal.set() inside.
+
+---------------------------------------------------------------------------resulable component(card)                                      
+dry principle follow                                           
+easily maintainable                                            
+card component                                                 
+ng g c card                                                    
+export class card {                                            
+   title = input<string>();                                    
+   description= input<string>();                               
+}                                                              
+                                                               
+card.html                                                      
+<div class="card">
+ <h3> {{title()}} </h3>
+  <p>{{decription()}}</p>
+<ng-content></ng-content>
+<div>
+
+app.html 
+<app-card [title]="" [description]="" 
+<p> kashish pratap</p>
+></app-card>
+
+(button)
+ng g c button 
+
+button.ts
+import { input, output , label} 
+export class Button{
+  label= input<string>();
+  clicked = output<string>();
+
+  onClick(){
+   console.log("FromChild");
+  this.clicked.emit("freurfgcuwe");
+  }
+}
+button.html 
+//output event -> expose this to the parent through emit to establish the communicvation between both 
+
+<button (click) ='onClick()'>{{label()}}</button>
+
+
+app.html
+<app-button
+ [label]="save"
+ (clicked)="saveData($event)"
+</app-button>
+
+
+app.cs
+message=''; 
+saveData(msg:string){
+ console.log("fwefb");
+ this.message=msg;
+}
+
+
+-------------------------------------------------------------------
+routing -> moving from one component to other based on url change 
+routing array -> list
+app.route.ts
+ng g c home 
+ng g c about 
+ng g c contact 
+
+
+app.routes.ts
+Routes =[
+{path:'', component: Home},
+{path:'about',component: About},
+{path:'contact',component: Contact}
+]
+app.html 
+<router-outlet></router-outlet>
+//placeholder-> jaha routes wale component ko show krna hota 
+
+<nav>
+   <a routerLink="/">Home</a>
+   <a routerLink="/about">About/a>
+   <a routerLink="/contact">Contact</a>
+
+</nav>
+
+<hr>
+
+modules -> RouterLink , RouterOutlet 
+
+
+Nested | feature  | children  routing 
+
+ng g c Dsahboard 
+ng g c Dashboard/profile
+ng g c Dashboard/settings 
+
+
+
+Routes =[
+
+  {path:'dashboard', component:Dashboard, children:[
+     {path:'profile',component:Profile},
+     {path:'settings', component:Settings} 
+    ]
+
+}
+  {path:'', redirectTo:'dashboard',pathMatch='full'}
+];
+
+
+
+dashboard.ts 
+modules -> RouterLink , RouterOutlet 
+dashboard.html 
+
+<nav>
+   <a routerLink="profile">Profile</a>
+   <a routerLink="settings">Settings</a>
+  
+
+</nav>
+//to load child component  
+<router-outlet></router-outlet>
+app.html 
+
+<router-outlet></router-outlet>
+
+
+Lazy Loading , Load Component 
+
+what is lazy Loading?
+Load a component/module only when it is needed, instead of loading everything when the application starts. 
+
+why lazy Loading ..?
+
+
+
+example 
+ng g c Home
+ng g c Admin
+
+
+app.routes.ts
+Routes =[
+{path:'home', component: Home},
+{path:'admin',loadComponent: () => import('./admin/admin').then(m=>m.Admin)},
+
+];
+
+<nav>
+   <a routerLink="home">Home</a> |
+   <a routerLink="admin">Admin</a>
+  
+
+</nav>
+<router-outlet></router-outlet>
+
+how to check lazy laoding 
+inspect -> source -> me chucnk file should be there 
+
+
+
+---Header Component in routing ----
+ng g c home 
+ng g c contact 
+ng g c about 
+ng g c header 
+
+
+app.routes.ts
+Routes =[
+{path:'home', component: Home},
+{path:'about',component: About},
+{path:'contact',component: Contact}
+{path:'header',component: Header}
+];
+
+
+app.html 
+<app-header></app-header>
+
+<dive class="container">
+  
+    <router-outlet></router-outlet>
+</div>
+
+
+
+header.ts 
+modules -> RouterLink , RouterLinkActive
+
+
+header.html 
+<header>
+routerLinkActive=> css 
+    <nav>
+   <a routerLink="/" routerLinkActive="active" [rotuerLinkActiveOptions]="{exact:true}">Home</a>
+   <a routerLink="about" routerLinkActive="active">About</a>
+   <a routerLink="contact" routerLinkActive="active">Contact</a>
+
+
+</nav>
+
+</header>
+
+
+Route paramas 
+
+
+
+
+
+
+{component}.ts
+ActivateRoute-> currentRoute Info
+productId:string;
+ constructor( private route : ActivatedRoute){
+  // this.productId = this.route.snapshot.paramMap.get('id) || '';
+   this.route.paramMap.subscribe((params) =>
+    {this.productId= params.get('id')|| '';});
+
+  
+
+}
+
+
+
+
+query Params -> likhna h tuje 
+
+
+
+in //app.html 
+--><a>[routerLink] = "[]" [queryParams] = "{}"</a>
+
+{componenet}.ts
+name  : string | null = null
+age  : string | null = null
+constructor ( private route : ActivatedRoute){
+    this.route.queryParamMap.subscribe((params)=> 
+      { this.name = params.get('name'),
+        this.age=params.get('age')
+      });
+}
+  
+}
+
+
+Router + signal 
+search = signal('');
+products = signal<string[]>(['laptop', 'mobile', 'Tablet']);
+filtered= signal<string[]>(this.products());
+
+  
+
+constructor( private router:Router, private route:ActivatedRoute){
+   //url to signal 
+   this.route.queryParamMap.subscribe( params => {
+      this.serach.set(params.get('search')|| '');
+   });
+    
+
+ signal to ui
+  effect(()=>{
+    const val = this.search().toLowerCase();
+     this.filtered.set(this.product().filter(p=> p.toLowerCase().include(val)));
+  })
+
+
+  //update url 
+updateUrl(){
+  this.router.navigate ([],{queryParams: {search: this.serach()}});
+}
+
+
+
+
+app.hmtl
+<input [value]="signal()" (input)="serach.set($event.target.value)" updateUrl()></input>
+
+----------------------------------------------------------------------------------
+
+
+//LifeCycle hooks 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

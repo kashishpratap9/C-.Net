@@ -1,0 +1,17 @@
+Generics in c#:
+C# has two separate mechanisms for writing code that is reusable across different
+types: inheritance and generics. 
+C# generics allow you to write code that works with more than one type.
+By using generics, you can write code with placeholders for types 
+
+C# allows you to use generics with the following:
+Classes
+Methods
+Interfaces
+Delegates
+Structs
+ 
+
+Generic can increase type safety and reduce
+casting and boxing.
+
